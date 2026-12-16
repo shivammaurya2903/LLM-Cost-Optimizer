@@ -84,6 +84,18 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  /**
+   * Turns a plain-English description into a review draft. The server performs
+   * the extraction; the response never contains prices or calculated savings.
+   * @param {string} text
+   * @returns {Promise<unknown>}
+   */
+  extractIntake: (text) =>
+    request('/api/intake', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+
   /** @param {string} publicId */
   getReport: (publicId) => request(`/api/reports/${publicId}`),
 };
