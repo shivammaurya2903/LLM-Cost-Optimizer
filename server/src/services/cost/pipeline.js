@@ -273,7 +273,7 @@ function batchSavingsForPortion(line, model, requestShare, batchShare) {
  * @returns {string}
  */
 function portionNames(portions) {
-  return portions.map((portion) => portion.model.displayName).join(', ');
+  return Array.from(new Set(portions.map((portion) => portion.model.displayName))).join(', ');
 }
 
 /**
@@ -508,9 +508,13 @@ export function analyzeLine(line, models, index = 0) {
         `(${portionNames(portions)}).`,
     };
   } else {
-    const discounts = batchCapable
-      .map((portion) => `${portion.model.displayName} at ${batchDiscountOf(portion.model)}%`)
-      .join(', ');
+    const discounts = Array.from(
+      new Set(
+        batchCapable.map(
+          (portion) => `${portion.model.displayName} at ${batchDiscountOf(portion.model)}%`,
+        ),
+      ),
+    ).join(', ');
     const partial =
       batchCapable.length < portions.length
         ? ` Other serving models (${portionNames(

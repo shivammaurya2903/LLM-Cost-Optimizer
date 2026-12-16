@@ -20,8 +20,19 @@ function decimalToNumber(value) {
 
 /**
  * Data access for the `llm_usage` table (ADR-012). Prisma parameterizes every
- * query; no SQL strings are built here.
- * @param {{ client?: typeof prisma }} [options]
+ * query; no SQL strings are built here. The client is injectable as a narrow
+ * structural seam so unit tests can supply a fake without a database.
+ * @param {{
+ *   client?: {
+ *     llmUsage: {
+ *       aggregate: (args: {
+ *         where: { usageDate: Date },
+ *         _sum: { estimatedCostUsd: true },
+ *       }) => Promise<any>,
+ *       create: (args: { data: object }) => Promise<any>,
+ *     },
+ *   },
+ * }} [options]
  */
 export function createLlmUsageRepository({ client = prisma } = {}) {
   /**

@@ -9,6 +9,9 @@ import {
   stripJsonFences,
 } from '../../../src/services/llm/client.js';
 
+/** Runtime-generated synthetic marker; no credential literal exists in source. */
+const syntheticKey = `synthetic-${crypto.randomUUID()}`;
+
 const VALID_DRAFT = {
   workloads: [
     {
@@ -74,7 +77,7 @@ function makeClient(responses, options = {}) {
   for (const response of responses) fetchImpl.mockResolvedValueOnce(response);
   const client = createLlmClient({
     fetchImpl,
-    apiKey: 'test-key',
+    apiKey: syntheticKey,
     baseUrl: 'https://llm.example/v1/',
     model: 'gpt-4o-mini',
     requestTimeoutMs: 500,
@@ -107,7 +110,7 @@ describe('LLM client', () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('https://llm.example/v1/chat/completions');
     expect(init.method).toBe('POST');
-    expect(init.headers.authorization).toBe('Bearer test-key');
+    expect(init.headers.authorization).toBe(`Bearer ${syntheticKey}`);
     const body = requestBody(fetchImpl);
     expect(body.model).toBe('gpt-4o-mini');
     expect(body.temperature).toBe(0);
@@ -195,7 +198,7 @@ describe('LLM client', () => {
     );
     const client = createLlmClient({
       fetchImpl,
-      apiKey: 'test-key',
+      apiKey: syntheticKey,
       baseUrl: 'https://llm.example/v1',
       requestTimeoutMs: 10,
       overallDeadlineMs: 100,
@@ -231,7 +234,7 @@ describe('LLM client', () => {
     });
     const client = createLlmClient({
       fetchImpl,
-      apiKey: 'test-key',
+      apiKey: syntheticKey,
       baseUrl: 'https://llm.example/v1',
     });
 
@@ -244,7 +247,7 @@ describe('LLM client', () => {
     expect(error.upstreamCode).toBe('rate_limit_exceeded');
     expect(error.message).toContain('429');
     expect(error.message).not.toContain('secret upstream detail');
-    expect(error.message).not.toContain('test-key');
+    expect(error.message).not.toContain(syntheticKey);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 

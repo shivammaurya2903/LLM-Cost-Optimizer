@@ -132,6 +132,6 @@ describe('sanitizePublicReport (privacy allowlist)', () => {
 
     expect(result.lines).toEqual([]);
     expect(result.levers).toMatchObject({ routing: 0, caching: 0, meterline: 0 });
-    expect(result.thresholds.level).toBe('standard');
+    expect(/** @type {any} */ (result.thresholds).level).toBe('standard');
   });
 });

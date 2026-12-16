@@ -100,6 +100,13 @@ export function renderPublicReportPage(report, urls) {
               )} at ${usd(line.alternativeModel.monthlyCost)}/mo (informational, not included in the total).</p>`
             : ''
         }
+        ${
+          Array.isArray(line.assumptions) && line.assumptions.length > 0
+            ? `<p class="muted small">Line assumptions: ${line.assumptions
+                .map((item) => escapeHtml(item))
+                .join(' · ')}</p>`
+            : ''
+        }
       </article>`,
     )
     .join('');

@@ -37,7 +37,9 @@ describe('submitLead', () => {
   });
 
   it('links a known report by its internal id', async () => {
-    vi.mocked(findReportByPublicId).mockResolvedValue({ id: 42n });
+    vi.mocked(findReportByPublicId).mockResolvedValue(
+      /** @type {any} */ ({ id: 42n }),
+    );
 
     await submitLead({
       email: 'buyer@example.com',

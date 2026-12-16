@@ -24,8 +24,13 @@ export const NANO_PER_MICRO_USD = 1e3;
  * @returns {number}
  */
 export function toFiniteNumber(value, fallback = 0) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : fallback;
+  try {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? numeric : fallback;
+  } catch {
+    // Number(Symbol) throws; treat any non-coercible value as absent.
+    return fallback;
+  }
 }
 
 /**

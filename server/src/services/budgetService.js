@@ -179,3 +179,26 @@ export function createBudgetService({
 
 /** Default budget service bound to the real clock, env prices and repository. */
 export const budgetService = createBudgetService();
+
+/**
+ * Convenience wrapper for the default budget guard.
+ * @returns {Promise<{ spentUsd: number, dailyBudgetUsd: number }>}
+ */
+export function assertBudgetAvailable() {
+  return budgetService.assertBudgetAvailable();
+}
+
+/**
+ * Convenience wrapper for default usage accounting.
+ * @param {{
+ *   provider?: string,
+ *   model?: string,
+ *   inputTokens?: number,
+ *   outputTokens?: number,
+ *   endpoint?: string,
+ * }} usage
+ * @returns {Promise<{ usageDate: Date, estimatedCostUsd: number }>}
+ */
+export function recordUsage(usage) {
+  return budgetService.recordUsage(usage);
+}

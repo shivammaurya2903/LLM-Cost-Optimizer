@@ -41,8 +41,8 @@ export async function createReportWithLines(data) {
         annualSavings: data.annualSavings,
         savingsPercentage: data.savingsPercentage,
         meterlineDiscountPercent: data.meterlineDiscountPercent,
-        pricingSnapshot: data.pricingSnapshot,
-        resultsSnapshot: data.resultsSnapshot,
+        pricingSnapshot: /** @type {any} */ (data.pricingSnapshot),
+        resultsSnapshot: /** @type {any} */ (data.resultsSnapshot),
       },
     });
 

@@ -6,6 +6,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { globalLimiter } from './middleware/rateLimits.js';
 import { requestId } from './middleware/requestId.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import intakeRouter from './routes/intake.js';
 import leadRoutes from './routes/leads.js';
 import pricingRoutes from './routes/pricing.js';
 import publicReportRoutes from './routes/publicReport.js';
@@ -43,6 +44,7 @@ app.use(express.json({ limit: '100kb' }));
 app.get('/api/health', health);
 app.use('/api/pricing', pricingRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/intake', intakeRouter);
 app.use('/api/leads', leadRoutes);
 app.use('/r', publicReportRoutes);
 

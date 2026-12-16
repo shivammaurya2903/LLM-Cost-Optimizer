@@ -33,11 +33,11 @@ export async function listActiveCatalogue() {
     }),
   ]);
 
-  /** @type {Map<string, { tier: string|null, contextWindow: number|null, qualityNotes: string|null, evidenceUrl: string|null }>} */
+  /** @type {Map<string, { tier: 'flagship'|'mid'|'small'|null, contextWindow: number|null, qualityNotes: string|null, evidenceUrl: string|null }>} */
   const tierMap = new Map();
   for (const tier of tiers) {
     tierMap.set(`${tier.provider}:${tier.modelId}`, {
-      tier: tier.tier,
+      tier: /** @type {'flagship'|'mid'|'small'|null} */ (tier.tier),
       contextWindow: tier.contextWindow,
       qualityNotes: tier.qualityNotes,
       evidenceUrl: tier.evidenceUrl,

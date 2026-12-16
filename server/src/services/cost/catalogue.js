@@ -18,7 +18,8 @@ import { toFiniteNumber } from './money.js';
  * @property {string} provider
  * @property {string} modelId
  * @property {string} displayName
- * @property {'flagship'|'mid'|'small'} tier
+ * @property {string} tier one of flagship|mid|small at runtime (kept as string so
+ *   untyped catalogue rows remain assignable under checkJs)
  * @property {number|string} inputUsdPer1m
  * @property {number|string} outputUsdPer1m
  * @property {number|string|null} [cachedInputUsdPer1m]
@@ -29,9 +30,6 @@ import { toFiniteNumber } from './money.js';
  */
 
 /** @typedef {CatalogueModel[]|ReadonlyMap<string, CatalogueModel>} CatalogueSource */
-
-/** @type {WeakMap<CatalogueModel[], Map<string, CatalogueModel>>} */
-const indexCache = new WeakMap();
 
 /**
  * Stable composite key for provider + model id.
@@ -79,12 +77,13 @@ export function findModel(models, provider, modelId) {
   }
   if (!Array.isArray(models)) return null;
 
-  let index = indexCache.get(models);
-  if (!index) {
-    index = buildCatalogueIndex(models);
-    indexCache.set(models, index);
+  // Deliberately a direct scan: no hidden cache state, so the result always
+  // reflects the caller's current catalogue array.
+  for (const model of models) {
+    if (!model || model.provider !== provider || model.modelId !== modelId) continue;
+    return model;
   }
-  return index.get(catalogueKey(provider, modelId)) || null;
+  return null;
 }
 
 /**

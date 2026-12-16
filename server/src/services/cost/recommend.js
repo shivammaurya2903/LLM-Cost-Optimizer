@@ -14,6 +14,7 @@ import { nanoToUsd } from './money.js';
 /** @typedef {import('./pipeline.js').LeverEligibility} LeverEligibility */
 
 /** The four optimization levers presented as options (Meterline is separate). */
+/** @type {ReadonlyArray<'routing'|'downgrade'|'caching'|'batch'>} */
 export const OPTION_LEVERS = Object.freeze(['routing', 'downgrade', 'caching', 'batch']);
 
 /** Display labels used in explanation text. */
@@ -420,7 +421,9 @@ export function buildRecommendation(lineResults) {
   const baselineMonthlyCost = nanoToUsd(totals.baselineNano);
   const optimizedMonthlyCost = nanoToUsd(totals.optimizedNano);
   const monthlySavings = nanoToUsd(totals.savingsNano);
-  const annualSavings = nanoToUsd(totals.savingsNano * 12);
+  // Annual is the displayed monthly savings times twelve, kept at the same
+  // six-decimal precision so `annual === monthly * 12` holds exactly.
+  const annualSavings = (Math.round(totals.savingsNano / 1000) * 12) / 1e6;
   const savingsPercentage = savingsPercentageOf(totals.baselineNano, totals.savingsNano);
 
   const options = buildOptions(lineResults, totals.leversNano);
