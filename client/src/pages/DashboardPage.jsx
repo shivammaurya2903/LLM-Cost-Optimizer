@@ -137,7 +137,6 @@ export default function DashboardPage() {
 
   const leadConfig = isHigh
     ? {
-        source: 'dashboard',
         heading: 'Talk to Meterline about committed capacity',
         description:
           'Your modeled monthly savings exceed $1,000. The 20% Meterline committed-capacity assumption is the assignment assumption used in this report — use this to explore whether a real agreement fits.',
@@ -145,14 +144,12 @@ export default function DashboardPage() {
       }
     : isLimited
       ? {
-          source: 'price_alerts',
           heading: 'Get price-drop alerts for these models',
           description:
             'There is limited room to optimize this workload today. We can alert you when documented prices change enough to matter.',
           ctaLabel: 'Notify me about price drops',
         }
       : {
-          source: 'dashboard',
           heading: 'Pressure-test these assumptions with us',
           description:
             'Share your email if you want a second pair of eyes on the routing and caching assumptions in this report.',
@@ -438,7 +435,7 @@ export default function DashboardPage() {
       <div id="lead" className="mt-8 scroll-mt-24">
         <LeadForm
           reportPublicId={report.publicId}
-          source={leadConfig.source}
+          source={isLimited ? 'price_alerts' : 'dashboard'}
           heading={leadConfig.heading}
           description={leadConfig.description}
           ctaLabel={leadConfig.ctaLabel}

@@ -98,4 +98,21 @@ export const api = {
 
   /** @param {string} publicId */
   getReport: (publicId) => request(`/api/reports/${publicId}`),
+
+  /**
+   * Captures a lead (email required; everything else optional).
+   * @param {{
+   *   email: string,
+   *   company?: string,
+   *   role?: string,
+   *   monthlySpendBand?: string,
+   *   reportPublicId?: string,
+   *   source?: 'landing'|'dashboard'|'public_report'|'price_alerts'
+   * }} payload
+   */
+  createLead: (payload) =>
+    request('/api/leads', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

@@ -5,6 +5,7 @@ import Layout from './components/Layout.jsx';
 import IntakePage from './pages/IntakePage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import ReviewPage from './pages/ReviewPage.jsx';
 import WorkloadPage from './pages/WorkloadPage.jsx';
 
 // Recharts lives only in the dashboard chunk.
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/workload" element={<WorkloadPage />} />
         <Route path="/intake" element={<IntakePage />} />
+        <Route path="/review" element={<ReviewPage />} />
         <Route
           path="/report/:publicId"
           element={

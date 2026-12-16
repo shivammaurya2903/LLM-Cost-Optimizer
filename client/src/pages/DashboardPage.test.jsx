@@ -105,9 +105,9 @@ describe('DashboardPage', () => {
       screen.getByText(/Routing moves a modeled share of summarization traffic/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/prices checked 2026-12-16/i)).toBeInTheDocument();
-    expect(screen.getByLabelText('Public report URL')).toHaveValue(
-      expect.stringContaining('/r/abc123def456ghi789jkl0'),
-    );
+    expect(
+      /** @type {HTMLInputElement} */ (screen.getByLabelText('Public report URL')).value,
+    ).toContain('/r/abc123def456ghi789jkl0');
   });
 
   it('shows the Meterline CTA when estimated monthly savings exceed $1,000', async () => {

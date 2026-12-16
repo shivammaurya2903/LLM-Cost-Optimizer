@@ -5,7 +5,7 @@ import {
   MONTHLY_SPEND_BAND_LABELS,
 } from '@tokenpilot/shared';
 
-import { describedBy, FormField, inputClass, selectClass } from '../FormField.jsx';
+import FormField, { describedBy, inputClass, selectClass } from '../FormField.jsx';
 import { api } from '../../lib/api.js';
 
 /**
