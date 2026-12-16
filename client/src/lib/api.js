@@ -1,0 +1,89 @@
+/**
+ * @typedef {Object} PricingModel
+ * @property {string} provider
+ * @property {string} modelId
+ * @property {string} displayName
+ * @property {'flagship'|'mid'|'small'} tier
+ * @property {number|null} inputUsdPer1m
+ * @property {number|null} outputUsdPer1m
+ * @property {number|null} cachedInputUsdPer1m
+ * @property {boolean} supportsCaching
+ * @property {boolean} supportsBatch
+ * @property {number} batchDiscountPercent
+ * @property {string} sourceUrl
+ * @property {string} dateChecked
+ */
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ status?: number, code?: string, details?: unknown, requestId?: string }} [meta]
+   */
+  constructor(message, meta = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = meta.status ?? 0;
+    this.code = meta.code ?? 'NETWORK_ERROR';
+    this.details = meta.details;
+    this.requestId = meta.requestId;
+  }
+}
+
+/**
+ * @param {string} path
+ * @param {RequestInit} [options]
+ * @returns {Promise<any>}
+ */
+async function request(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+    });
+  } catch {
+    throw new ApiError(
+      'Could not reach the TokenPilot API. Check that the server is running and try again.',
+      { code: 'NETWORK_ERROR' },
+    );
+  }
+
+  /** @type {any} */
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Empty or non-JSON response.
+  }
+
+  if (!response.ok) {
+    const error = data && data.error ? data.error : {};
+    throw new ApiError(error.message || `Request failed (${response.status}).`, {
+      status: response.status,
+      code: error.code,
+      details: error.details,
+      requestId: error.requestId,
+    });
+  }
+
+  return data;
+}
+
+export const api = {
+  /** @returns {Promise<{ models: PricingModel[] }>} */
+  getPricing: () => request('/api/pricing'),
+
+  /**
+   * @param {{ intakeSource?: 'manual'|'llm_confirmed', workloadLines: unknown[] }} payload
+   */
+  createReport: (payload) =>
+    request('/api/reports', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  /** @param {string} publicId */
+  getReport: (publicId) => request(`/api/reports/${publicId}`),
+};

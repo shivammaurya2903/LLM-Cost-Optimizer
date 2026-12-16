@@ -1,0 +1,144 @@
+// TokenPilot Prisma schema — MySQL 8+
+// Tables: reports, workload_lines, leads, llm_usage, price_versions, model_tiers.
+// InnoDB is Prisma's default for MySQL; FKs, indexes and DECIMAL money columns are explicit.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum IntakeSource {
+  manual
+  llm_confirmed
+}
+
+enum LeadSource {
+  landing
+  dashboard
+  public_report
+  price_alerts
+}
+
+model Report {
+  id                       BigInt          @id @default(autoincrement())
+  publicId                 String          @unique @map("public_id") @db.VarChar(32)
+  intakeSource             IntakeSource    @map("intake_source")
+  currency                 String          @default("USD") @db.Char(3)
+  baselineMonthlyCost      Decimal         @map("baseline_monthly_cost") @db.Decimal(12, 6)
+  optimizedMonthlyCost     Decimal         @map("optimized_monthly_cost") @db.Decimal(12, 6)
+  monthlySavings           Decimal         @map("monthly_savings") @db.Decimal(12, 6)
+  annualSavings            Decimal         @map("annual_savings") @db.Decimal(12, 6)
+  savingsPercentage        Decimal         @map("savings_percentage") @db.Decimal(7, 4)
+  meterlineDiscountPercent Decimal         @default(20) @map("meterline_discount_percent") @db.Decimal(5, 2)
+  pricingSnapshot          Json            @map("pricing_snapshot")
+  resultsSnapshot          Json            @map("results_snapshot")
+  createdAt                DateTime        @default(now()) @map("created_at")
+  updatedAt                DateTime        @updatedAt @map("updated_at")
+
+  workloadLines WorkloadLine[]
+  leads         Lead[]
+
+  @@index([createdAt])
+  @@map("reports")
+}
+
+model WorkloadLine {
+  id                     BigInt       @id @default(autoincrement())
+  reportId               BigInt       @map("report_id")
+  sortOrder              Int          @map("sort_order")
+  provider               String       @db.VarChar(32)
+  modelId                String       @map("model_id") @db.VarChar(64)
+  requestsPerMonth       Int          @map("requests_per_month")
+  inputTokensPerRequest  Int          @map("input_tokens_per_request")
+  outputTokensPerRequest Int          @map("output_tokens_per_request")
+  taskType               String       @map("task_type") @db.VarChar(32)
+  qualityRequirement     String       @map("quality_requirement") @db.VarChar(32)
+  repeatedPrefixShare    Decimal      @map("repeated_prefix_share") @db.Decimal(5, 4)
+  batchEligibleShare     Decimal      @map("batch_eligible_share") @db.Decimal(5, 4)
+  source                 IntakeSource @default(manual)
+  inferredFields         Json?        @map("inferred_fields")
+  confidence             Decimal?     @db.Decimal(4, 3)
+  createdAt              DateTime     @default(now()) @map("created_at")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("workload_lines")
+}
+
+model Lead {
+  id               BigInt     @id @default(autoincrement())
+  reportId         BigInt?    @map("report_id")
+  email            String     @db.VarChar(254)
+  company          String?    @db.VarChar(200)
+  role             String?    @db.VarChar(100)
+  monthlySpendBand String?    @map("monthly_spend_band") @db.VarChar(32)
+  source           LeadSource @default(dashboard)
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  report Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@unique([email, reportId])
+  @@index([reportId])
+  @@index([createdAt])
+  @@map("leads")
+}
+
+model LlmUsage {
+  id               BigInt   @id @default(autoincrement())
+  usageDate        DateTime @map("usage_date") @db.Date
+  provider         String   @db.VarChar(32)
+  model            String   @db.VarChar(64)
+  inputTokens      Int      @map("input_tokens")
+  outputTokens     Int      @map("output_tokens")
+  estimatedCostUsd Decimal  @map("estimated_cost_usd") @db.Decimal(12, 6)
+  endpoint         String   @db.VarChar(64)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([usageDate])
+  @@map("llm_usage")
+}
+
+model PriceVersion {
+  id                   BigInt    @id @default(autoincrement())
+  provider             String    @db.VarChar(32)
+  modelId              String    @map("model_id") @db.VarChar(64)
+  displayName          String    @map("display_name") @db.VarChar(120)
+  inputUsdPer1m         Decimal   @map("input_usd_per_1m") @db.Decimal(12, 6)
+  outputUsdPer1m        Decimal   @map("output_usd_per_1m") @db.Decimal(12, 6)
+  cachedInputUsdPer1m   Decimal?  @map("cached_input_usd_per_1m") @db.Decimal(12, 6)
+  batchDiscountPercent  Decimal   @default(0) @map("batch_discount_percent") @db.Decimal(5, 2)
+  supportsCaching       Boolean   @default(false) @map("supports_caching")
+  supportsBatch         Boolean   @default(false) @map("supports_batch")
+  pricingUnit           String    @default("per_1m_tokens") @map("pricing_unit") @db.VarChar(32)
+  sourceUrl             String    @map("source_url") @db.VarChar(500)
+  dateChecked           DateTime  @map("date_checked") @db.Date
+  effectiveDate         DateTime? @map("effective_date") @db.Date
+  isActive              Boolean   @default(true) @map("is_active")
+  createdAt             DateTime  @default(now()) @map("created_at")
+
+  @@unique([provider, modelId, dateChecked])
+  @@index([provider, modelId, isActive])
+  @@index([isActive, provider])
+  @@map("price_versions")
+}
+
+model ModelTier {
+  id            BigInt   @id @default(autoincrement())
+  provider      String   @db.VarChar(32)
+  modelId       String   @map("model_id") @db.VarChar(64)
+  displayName   String   @map("display_name") @db.VarChar(120)
+  tier          String   @db.VarChar(16)
+  contextWindow Int?     @map("context_window")
+  qualityNotes  String?  @map("quality_notes") @db.Text
+  evidenceUrl   String?  @map("evidence_url") @db.VarChar(500)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([provider, modelId])
+  @@index([tier])
+  @@map("model_tiers")
+}
