@@ -11,7 +11,8 @@ through Prisma — no string-built SQL in application code. Monetary columns use
 | Initial migration SQL | Generated from the schema and committed (`prisma/migrations/20261216000000_init`) |
 | Migration applied to local MySQL | **Pending owner `server/.env`** (MySQL is running on :3306, credentials not available to the agent) |
 | Seed | Written and unit-checked for structural invariants; **not yet executed** (same reason) |
-| Integration tests | Pending the same DB access |
+| Transactions | Report + workload lines persist through `prisma.$transaction` (implemented) |
+| Integration tests | Written and gated on `TEST_DATABASE_URL`; **3 skipped locally** (no test DB). CI is configured to migrate + seed + run them, but CI has not executed yet. |
 
 ## Tables
 

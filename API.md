@@ -1,7 +1,7 @@
 # API
 
 Base URL (local): `http://localhost:3001`. All request/response bodies are JSON. Every response
-carries `x-request-id`; error envelopes repeat it for support.
+carries `x-request-id`; error envelopes repeat it for support. No deployment URL exists yet.
 
 ## Error envelope
 
@@ -17,73 +17,94 @@ carries `x-request-id`; error envelopes repeat it for support.
 ```
 
 Codes: `VALIDATION_FAILED`, `NOT_FOUND`, `RATE_LIMITED`, `PAYLOAD_TOO_LARGE`, `LLM_TIMEOUT`,
-`LLM_INVALID_RESPONSE`, `LLM_UPSTREAM_ERROR`, `BUDGET_EXHAUSTED`, `INTERNAL_ERROR`. Internal stack
-traces and SQL are never returned.
+`LLM_INVALID_RESPONSE`, `LLM_UPSTREAM_ERROR`, `LLM_NOT_CONFIGURED`, `BUDGET_EXHAUSTED`,
+`BUDGET_CHECK_FAILED`, `INTERNAL_ERROR`. Stack traces, SQL and upstream bodies are never returned.
 
-## Implemented endpoints
+## Implemented endpoints (all tested at the module/API level except DB integration)
 
-### `GET /api/health` — implemented, tested
-
+### `GET /api/health`
 Liveness only; does not touch the database.
-
 ```json
 { "status": "ok", "service": "tokenpilot-api", "uptimeSeconds": 42 }
 ```
 
-## Planned endpoints (not yet implemented — do not call)
+### `GET /api/pricing`
+Active catalogue with provenance. `Cache-Control: public, max-age=60`.
+```json
+{
+  "models": [{
+    "provider": "openai", "modelId": "gpt-6.2-sol", "displayName": "GPT-6.2 Sol",
+    "tier": "mid", "inputUsdPer1m": 2, "outputUsdPer1m": 10,
+    "cachedInputUsdPer1m": 0.1, "supportsCaching": true, "supportsBatch": true,
+    "batchDiscountPercent": 50, "pricingUnit": "per_1m_tokens",
+    "sourceUrl": "https://developers.openai.com/api/docs/pricing", "dateChecked": "2026-12-16"
+  }],
+  "dateChecked": "2026-12-16", "currency": "USD", "pricingUnit": "per_1m_tokens",
+  "meterlineDiscountPercent": 20, "assumptions": ["…"]
+}
+```
+No separate `/api/models`; tier metadata is merged here (documented decision).
 
-| Method & path | Purpose | Status |
-|---|---|---|
-| `GET /api/pricing` | Active catalogue: model ids, display names, tiers, documented input/output/cached prices, cache/batch capabilities, source URL, date checked | Day 2 |
-| `GET /api/models` | Model metadata/tier view (may be merged into pricing) | Day 2 |
-| `POST /api/reports` | Validate workload lines, recompute server-side, persist snapshot, return `{ publicId, results }` | Day 2 |
-| `GET /api/reports/:publicId` | Privacy-safe public snapshot only | Day 2 |
-| `POST /api/intake` | Plain-English extraction; returns review draft with inferred flags; no pricing math | Day 3 |
-| `POST /api/leads` | Email + optional company/role/spend band/report link; Resend notification | Day 5 |
-| `GET /api/reports/:publicId/og.png` | Dynamic 1200×630 Open Graph image | Day 4 |
-| `GET /r/:publicId` | Server-rendered public report page with OG/Twitter metadata | Day 4 |
+### `POST /api/reports`
+Accepts only the nine workload fields per line (no prices). The server validates with the shared Zod
+schema, recomputes with the cost engine, and persists the report + workload lines in one transaction.
+201 response:
+```json
+{ "publicId": "…22-char-id…", "report": { "…privacy-safe snapshot…" } }
+```
+Errors: 422 for schema/unknown-model failures, 429 rate limit, 503 when the catalogue is unseeded.
+Rate limit: 20/min/IP. `intakeSource` may be `manual` or `llm_confirmed`.
 
-### Intended contracts (design; will be updated when implemented)
-
-**`POST /api/reports`**
-
+Request example:
 ```json
 {
   "intakeSource": "manual",
-  "workloadLines": [
-    {
-      "provider": "openai",
-      "modelId": "gpt-6.2-sol",
-      "requestsPerMonth": 100000,
-      "inputTokensPerRequest": 1200,
-      "outputTokensPerRequest": 350,
-      "taskType": "summarization",
-      "qualityRequirement": "balanced",
-      "repeatedPrefixShare": 0.4,
-      "batchEligibleShare": 0.25
-    }
-  ]
+  "workloadLines": [{
+    "provider": "openai", "modelId": "gpt-6.2-sol",
+    "requestsPerMonth": 100000, "inputTokensPerRequest": 1200,
+    "outputTokensPerRequest": 350, "taskType": "summarization",
+    "qualityRequirement": "balanced",
+    "repeatedPrefixShare": 0.4, "batchEligibleShare": 0.25
+  }]
 }
 ```
 
-Server-side checks: shared Zod schema, known provider/model in the active catalogue, 1–20 lines,
-integer counts, shares 0–1, no client-supplied prices accepted. Persist in one transaction.
+### `GET /api/reports/:publicId`
+Returns `{ "report": { … } }` from the privacy allowlist sanitizer only: public id, created date,
+currency, headline costs/savings/percentage, Meterline percent, pricing checked date, lever
+contributions, options, thresholds, per-line provider/model/costs/eligibility/explanations,
+assumptions and disclaimer. It never includes email, company, role, spend band, IP/IP hash, prompts,
+notes, internal ids or raw snapshots. 404 for unknown ids, 422 for malformed ids.
 
-**`POST /api/intake`** — `{ "text": "..." }`, 20–4 000 characters. Returns a draft where unknown
-numbers are `null` and every inferred field carries `{ inferred, confidence?, reason? }`; clients must
-show a review step before calling `/api/reports`.
+### `GET /api/reports/:publicId/og.png`
+Dynamic 1200×630 PNG generated from the sanitized snapshot (Satori + resvg, bundled Inter fonts),
+LRU-cached per public id + pricing date. `Content-Type: image/png`, `Cache-Control: public,
+max-age=3600`. Falls back to a static branded PNG if rendering fails. 422 for malformed ids.
 
-**`POST /api/leads`** — `{ "email", "company?", "role?", "monthlySpendBand?", "reportPublicId?",
-"source?" }`. Email normalized and validated; dedupe on `(email, report)`.
+### `GET /r/:publicId`
+Server-rendered HTML public report (no JavaScript) with Open Graph and Twitter metadata,
+`noindex, noarchive`, a strict CSP and escaped dynamic text. 404 renders a minimal HTML error page.
+Share links currently use the API origin (`${PUBLIC_API_URL}/r/:id`); no Vercel rewrite is configured
+yet.
 
-## Rate limits (in-memory, single instance)
+### `POST /api/intake`
+`{ "text": "…" }`, 20–4 000 characters. Returns `{ "draft": {…} }` matching the strict intake schema:
+nullable unknown fields, per-field `fieldMeta { inferred, confidence?, reason? }`, assumptions,
+follow-up questions, warnings. **No prices or savings.** Rate limits: 5/10 min and 20/day per IP.
+Error mapping: 503 `LLM_NOT_CONFIGURED` / `BUDGET_EXHAUSTED` / `BUDGET_CHECK_FAILED`,
+504 `LLM_TIMEOUT`, 422 `LLM_INVALID_RESPONSE`, 502 `LLM_UPSTREAM_ERROR`.
 
-| Scope | Limit |
-|---|---|
-| Global per IP | 120 / minute |
-| `POST /api/intake` | 5 / 10 minutes and 20 / day |
-| `POST /api/reports` | 20 / minute |
-| `POST /api/leads` | 5 / hour |
-| Public reads | 60 / minute |
+### `POST /api/leads`
+`{ email, company?, role?, monthlySpendBand?, reportPublicId?, source? }`.
+Email is normalized/validated; leads are deduped per (email, report) and stored separately from
+reports. Resend notification is sent server-side (best effort; failures never fail capture). Returns
+201 `{ "status": "received" }`. Rate limit: 5/hour/IP. The report link is optional and an unknown id
+does not link the lead.
 
-Limits are raised in the test environment. Body size cap: 100 kb JSON. Intake text cap: 4 000 chars.
+## Cross-cutting
+
+- CORS: allowlist from `CLIENT_ORIGINS`; no credentials.
+- Body size: 100 kb JSON cap; 20 workload lines max; shares 0–1; integer counts.
+- Rate limits (in-memory, single instance): global 120/min; intake 5/10 min + 20/day; reports
+  20/min; leads 5/hour; public reads 60/min. Tests raise limits.
+- No IP addresses are persisted anywhere; rate limiting is in-memory only.

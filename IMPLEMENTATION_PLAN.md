@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | v1.0 — drafted 2026-12-16, pending owner review before implementation |
+| Status | v1.1 — owner review completed; core MVP implemented and tested locally; deployment and Day-6 evidence pending |
 | Source of truth | Master development prompt (sections 1–15), this plan, and `TECHNICAL_DECISIONS.md` |
 | Working method | Audit → Plan → Review → Implement → Test → Audit → Deploy → Document (master prompt §14) |
 
@@ -304,7 +304,7 @@ interviews; screenshots + demo video; genuine multi-day git history.
 | RG-3 | Batch + caching stacking rules differ by provider | Conservative disjoint model: cache discount applies to realtime traffic only; batch requests get batch multiplier only (ADR-008) |
 | RG-4 | "Meterline 20% discount" is fictional as a provider-wide discount | Label as assignment assumption everywhere (UI, API, docs) (ADR-009) |
 | RG-5 | Render has no native MySQL | Prefer Railway for backend+MySQL, or Render + managed MySQL; owner supplies accounts (R8) |
-| RG-6 | Dynamic OG needs server-rendered HTML; SPA can't deliver reliable crawler meta | Public report page is server-rendered at `/r/:publicId` (Express), proxied by Vercel rewrite to the frontend domain (ADR-013) |
+| RG-6 | Dynamic OG needs server-rendered HTML; SPA can't deliver reliable crawler meta | Public report page is server-rendered at `/r/:publicId` on the API origin (Express); a Vercel rewrite to the frontend domain is optional and not configured yet (ADR-013) |
 | RG-7 | LLM provider not specified | OpenAI-compatible client with env-configured base URL/model; provider choice is review question Q2 |
 | RG-8 | Five distinct commit days vs available calendar | Real daily sessions Dec 16–21; schedule is review question Q1 |
 | RG-9 | Lighthouse / interviews / demo evidence | Only real measured results; placeholders until executed; interviews are owner-run |
@@ -330,11 +330,11 @@ interviews; screenshots + demo video; genuine multi-day git history.
 | Day | Date | Status | Head commit | Notes / evidence |
 |---|---|---|---|---|
 | 1 | 2026-12-16 | Implemented; DB migrate/seed pending owner `.env` | `36069c7` | Scaffold, data layer, landing page, workload form and docs delivered; 35 tests green; lint/typecheck/build clean. Evidence below. |
-| 2 | 2026-12-17 | Next (compressed cadence) | — | Deterministic cost engine + reports API per §4. |
-| 3 | 2026-12-18 | Not started | — | — |
-| 4 | 2026-12-19 | Not started | — | — |
-| 5 | 2026-12-20 | Not started | — | — |
-| 6 | 2026-12-21 | Not started | — | — |
+| 2 | 2026-12-17 (target) | Implemented (compressed cadence) | `6089ffc` | Cost engine (32 tests), pricing + report APIs, transactional persistence, privacy sanitizer. |
+| 3 | 2026-12-18 (target) | Implemented (compressed cadence) | `dcc17bc` | LLM intake (33 tests), prompt mirror, budget guard, intake/review UI (11 tests). |
+| 4 | 2026-12-19 (target) | Implemented (compressed cadence) | `134af7d` | Dashboard + Recharts, public report page, dynamic OG (7 tests), lead UI. |
+| 5 | 2026-12-20 (target) | Partially implemented | `134af7d` | Leads + Resend done; CI workflow added but never executed; DB integration tests gated; deployment pending. |
+| 6 | 2026-12-21 (target) | Not started | — | Lighthouse/a11y, deployment smoke tests, interviews, screenshots/demo, final docs. |
 
 **Day 1 evidence (2026-12-16, commit `36069c7`; plan/checklist/ADR docs in `33aa8fe`):**
 
@@ -350,6 +350,21 @@ interviews; screenshots + demo video; genuine multi-day git history.
 - Not done: `prisma migrate`/seed execution (no `server/.env` yet), cost engine, report API, LLM
   intake, dashboard/public reports/OG, leads/Resend, deployment, Lighthouse, interviews,
   screenshots/video.
+
+**Day 2–5 evidence (2026-12-16, compressed; commits `6089ffc`, `dcc17bc`, `134af7d`):**
+
+- Cost engine: 8 pure modules, 32 tests; exact nano-USD no-double-count invariant; documented routing
+  matrix; Meterline labeled assumption.
+- LLM intake: OpenAI-compatible client, strict schema + one repair, 20 s timeout, prompts mirrored in
+  `PROMPTS.md` with a test, fail-closed $5/day budget backed by `llm_usage`; 33 tests.
+- Server APIs: `/api/pricing`, `/api/reports` (create/read), `/api/intake`, `/api/leads`,
+  `/api/reports/:id/og.png`, `/r/:publicId`; allowlist privacy projection; server-rendered meta page.
+- Client: intake/review flow (11 tests), dashboard + Recharts lazy chunk (5 tests), lead form, share
+  card; unused agent-generated UI kit and 10 unused dependencies removed.
+- Full suite: 156 passed (shared 16, server 117, client 23); 3 DB integration tests skipped locally;
+  lint/typecheck clean; build succeeds with split main/dashboard chunks and bundled fonts.
+- Not done: migrations/seed applied locally, DB integration run, CI execution on GitHub, deployment,
+  Lighthouse, interviews, screenshots/video; full security scan incomplete.
 
 > Target dates in §4 are not commit promises under the compressed cadence (review decision Q1); this
 > tracker records only work that has actually been verified.

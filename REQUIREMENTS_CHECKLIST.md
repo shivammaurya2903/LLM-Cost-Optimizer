@@ -403,3 +403,32 @@ what remains.
   deployment.
 - **Docs:** DOC-1–DOC-16, DOC-18 and DOC-19 exist (drafted or clearly labelled partial); PROMPTS.md is
   a labelled placeholder pending final prompt content. DOC-20–DOC-22 remain open.
+
+### 2026-12-16 — Feature build (compressed; commits `dcc17bc`, `6089ffc`, `134af7d`)
+
+Verified by implementation plus executed tests (**156 passing; 3 DB-gated skipped**; lint/typecheck
+clean; production build succeeds):
+
+- **Features B–F:** FB-1–FB-17 (prompts mirrored + test; strict schema; null unknowns; repair;
+  timeout; manual fallback; rate limits; budget boundary + fail-closed; key server-side), FC-1–FC-16
+  (deterministic engine; exact contribution sum; documented order/provenance; Meterline labeled),
+  FD-1–FD-13 (all headline/lever/option/per-line views; Recharts; honest limited/high branches),
+  FE-1–FE-11 (lead fields, MySQL model, Resend REST, validation, dedupe, separate table),
+  FF-1–FF-12 (unguessable ids; allowlist privacy; OG/Twitter; server-rendered page; tested no PII).
+- **UI-3–UI-7** built; loading/error/empty states exist. **API-1–API-11** implemented and documented;
+  server recomputes all prices; consistent 422 envelope.
+- **DB-11** transactions implemented; DB-1–DB-10 and DB-12–DB-14 remain at schema/migration/seed level
+  until applied (owner `.env`).
+- **SEC-2, SEC-5–SEC-8** implemented (boundary Zod, timeout, budget, safe errors, public filtering);
+  SEC-10 partial (no production config verified). **STACK-5** Recharts, **STACK-11** Resend client,
+  **STACK-12** CI workflow added (never executed).
+- **TEST-1–TEST-17** covered by the engine/LLM/privacy/API suites; TEST-18/19 satisfied for runs above.
+- **PROC-4** review completed (Q1–Q3); PROC-5/6/7 exercised and documented.
+
+Pending / blocked:
+- Apply migrations/seed and run the 3 DB integration tests (owner `server/.env`); CI execution on
+  GitHub; deployment (STACK-13/14, ACC-16, SEC-10); Lighthouse and responsive/a11y measurement
+  (PERF-1–PERF-11, ACC-17); interviews (ACC-19); screenshots/demo (ACC-20); multi-day commit coverage
+  (GIT-2/ACC-21) limited by the compressed-cadence decision; ACC-13 remains unverified until the DB is
+  actually exercised. ADR-017's explicit manual-draft merge prompt is not implemented; the manual
+  draft is left untouched, so nothing is silently replaced.

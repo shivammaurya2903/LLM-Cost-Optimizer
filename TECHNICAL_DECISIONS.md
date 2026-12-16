@@ -377,3 +377,29 @@ captured from the running app. Checklist statuses change only with linked eviden
 | Q1 | Session cadence for the five-calendar-day commit rule | **Compressed sessions**, chosen knowingly; fewer than five commit dates may result and will be reported honestly (GIT-2/ACC-21) |
 | Q2 | LLM provider for intake | **OpenAI** family via the OpenAI-compatible client (ADR-011), key server-side only |
 | Q3 | Local MySQL credentials | **Owner fills `server/.env`** from `.env.example`; dedicated user and `tokenpilot`/`tokenpilot_test` databases |
+
+---
+
+## Implementation addenda (2026-12-16)
+
+- **ADR-013:** public share links currently use the API origin `${PUBLIC_API_URL}/r/:publicId`; the
+  optional Vercel rewrite is not configured. Public pages are server-rendered with `noindex,
+  noarchive`, a strict CSP, escaped text and the allowlist projection; ids are 22-character
+  base64url values from 16 random bytes.
+- **ADR-014:** dynamic OG images use Satori + resvg with bundled OFL Inter `woff` fonts (license file
+  committed) and a 1-hour LRU cache (max 100). The fallback is a text-free branded PNG so it cannot
+  fail on font loading.
+- **ADR-016:** Resend is integrated over its REST API with native `fetch` (no SDK dependency), an
+  8-second timeout, and best-effort semantics: a failed email never fails lead capture and is logged
+  without PII.
+- **ADR-017:** the explicit merge choice between a pre-existing manual draft and an intake review
+  draft is **not** implemented. The review flow uses its own session draft and never modifies the
+  manual localStorage draft, so user-entered data is not silently replaced, but the planned merge UX
+  remains a gap.
+- **ADR-023 (new) — Client dependency discipline.** A subagent-generated, unused shadcn-style UI kit
+  was deleted together with 10 unused dependencies (`@radix-ui/*`, `react-hook-form`,
+  `class-variance-authority`, `clsx`, `lucide-react`, `tailwind-merge`). Only used packages remain;
+  new dependencies must justify their bundle impact. Recharts stays isolated in the lazy dashboard
+  chunk.
+- **Prisma pin:** Prisma remains at 6.19.3 (classic `prisma-client-js`), as documented in
+  `DATABASE.md`; the registry's `latest` line at bootstrap was a Prisma 8 release candidate.
