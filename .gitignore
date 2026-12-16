@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Environment files: never commit credentials
+.env
+.env.*
+!.env.example
+
+# Local tooling state
+.mimosa/
+
+# Prisma generated client artifacts are re-generated
+server/node_modules/
