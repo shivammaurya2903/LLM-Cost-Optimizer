@@ -364,3 +364,42 @@ outcomes. Statuses are updated only when the underlying work is actually verifie
 | ACC-19 | Three genuine customer interviews documented | [E] | Owner-run; no fabrication |
 | ACC-20 | Screenshots and demo video available | [ ] | |
 | ACC-21 | Git history reflects genuine development across required days | [E] | Coupled to Q1 schedule decision |
+
+---
+
+## Progress ledger
+
+### 2026-12-16 — Day 1 evidence
+
+Day 1 landed in `36069c7` (plan, checklist and ADR docs in `33aa8fe`). Statuses in the tables above
+are not rewritten here; this ledger records only what the Day-1 runs verified, what is partial, and
+what remains.
+
+- **Verified — stack:** STACK-1, STACK-2, STACK-3, STACK-4, STACK-6, STACK-9, STACK-10, STACK-15,
+  STACK-16. React 19 / Vite 8 / Tailwind 4 client in JavaScript, Express 5 server, shared Zod
+  contracts, Vitest + React Testing Library + Supertest (35 tests executed), MySQL/Prisma as the only
+  database, `tsc` checkJs typecheck clean.
+- **Verified — UI/API/security:** UI-1, UI-2, UI-11; API-6, API-10; SEC-1, SEC-3, SEC-4, SEC-9,
+  SEC-11. Landing/workload pages with loading, error and empty states; `/api/health` 200 and the
+  shared 404 / malformed-JSON error envelope covered by supertest; server-only secrets, global rate
+  limit, 100 kb JSON cap, CORS allowlist, no secrets/PII in logs.
+- **Verified — Feature A:** FA-1–FA-21 and FA-23 by implementation and tests — all nine fields,
+  six providers / 17 models, dynamic add/remove, validation, labels + help text, localStorage draft,
+  multi-line support, and no silent replacement of user input. FA-22 responsive layout exists but has
+  not been measured.
+- **Verified — tests/process:** TEST-18 and TEST-19 for the 35 tests actually executed (shared 16,
+  server 12, client 7); PROC-1, PROC-2, PROC-3. PROC-6/PROC-7 in progress.
+- **Partial — stack/database (not applied):** STACK-7/STACK-8 and DB-1–DB-6, DB-8–DB-10,
+  DB-12–DB-14 exist at schema/migration/seed (and config) level only; `prisma migrate` and the seed
+  have not run because `server/.env` is still owner-supplied. DB-7 (InnoDB) and DB-11 (transactions)
+  pending.
+- **Partial — API/security/testing:** API-8 partial (routes, middleware and lib exist; services and
+  repositories not built); SEC-2 partial (shared Zod schemas and validation middleware exist, only
+  `/api/health` is wired); TEST-16 partial (malformed JSON and 404 envelope only); TEST-17 count met
+  (35 ≥ 8) but the required cost-engine/LLM mix is not.
+- **Pending:** UI-3–UI-7 (UI-8–UI-10 and UI-12 not yet assessed); API-1–API-5, API-7, API-9, API-11;
+  SEC-5–SEC-8, SEC-10; Feature B (FB-1–FB-17), Feature C (FC-1–FC-16), Feature D (FD-1–FD-13),
+  Feature E (FE-1–FE-11), Feature F (FF-1–FF-12); TEST-1–TEST-15 (cost engine, LLM, privacy); PERF;
+  deployment.
+- **Docs:** DOC-1–DOC-16, DOC-18 and DOC-19 exist (drafted or clearly labelled partial); PROMPTS.md is
+  a labelled placeholder pending final prompt content. DOC-20–DOC-22 remain open.

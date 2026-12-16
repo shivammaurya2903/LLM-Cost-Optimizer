@@ -45,7 +45,7 @@ actually needs the expensive model?” Most optimization advice is generic — y
 **Three steps, one deterministic calculation.**
 
 1. **Describe the workload** — Requests per month, token counts, task type, quality bar, reuse and
-   batcheligibility. Prefer prose? Plain-English intake extracts the same fields for review.
+   batch eligibility. Prefer prose? Plain-English intake extracts the same fields for review.
 2. **Review the assumptions** — Inferred fields are marked. Unknown numbers stay blank instead of
    being invented. Nothing is priced until you confirm.
 3. **Read the math** — A server-side engine applies optimizations in a fixed order, so no token is

@@ -329,12 +329,30 @@ interviews; screenshots + demo video; genuine multi-day git history.
 
 | Day | Date | Status | Head commit | Notes / evidence |
 |---|---|---|---|---|
-| 1 | 2026-12-16 | Not started | — | — |
-| 2 | 2026-12-17 | Not started | — | — |
+| 1 | 2026-12-16 | Implemented; DB migrate/seed pending owner `.env` | `36069c7` | Scaffold, data layer, landing page, workload form and docs delivered; 35 tests green; lint/typecheck/build clean. Evidence below. |
+| 2 | 2026-12-17 | Next (compressed cadence) | — | Deterministic cost engine + reports API per §4. |
 | 3 | 2026-12-18 | Not started | — | — |
 | 4 | 2026-12-19 | Not started | — | — |
 | 5 | 2026-12-20 | Not started | — | — |
 | 6 | 2026-12-21 | Not started | — | — |
+
+**Day 1 evidence (2026-12-16, commit `36069c7`; plan/checklist/ADR docs in `33aa8fe`):**
+
+- Delivered: npm workspaces (React 19/Vite 8/Tailwind 4 client, Express 5 server, shared Zod),
+  ESLint 9 flat config, `tsc` checkJs typecheck, Prisma 6.19.3 schema for the six tables plus initial
+  migration SQL generated offline, seed/catalogue covering six providers and 17 models with
+  2026-12-16 official pricing research, Express shell (`/api/health`, error envelope, CORS allowlist,
+  global rate limit, 100 kb JSON cap), landing page and workload form (dynamic lines, validation,
+  localStorage draft, catalogue loading), and the required docs set.
+- Tests: 35 passed — shared 16, server 12 (3 API shell, 5 catalogue invariants, 4 migration SQL),
+  client 7. `npm run lint` clean; `npm run typecheck` clean; `npm run build` succeeded (134 modules;
+  JS 391.00 kB / gzip 119.39 kB; CSS 27.31 kB / gzip 5.86 kB).
+- Not done: `prisma migrate`/seed execution (no `server/.env` yet), cost engine, report API, LLM
+  intake, dashboard/public reports/OG, leads/Resend, deployment, Lighthouse, interviews,
+  screenshots/video.
+
+> Target dates in §4 are not commit promises under the compressed cadence (review decision Q1); this
+> tracker records only work that has actually been verified.
 
 ---
 
