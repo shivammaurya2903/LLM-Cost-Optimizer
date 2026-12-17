@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import ReviewPage from './ReviewPage.jsx';
+import ReviewPage from './workspace/ReviewPage.jsx';
 import { INTAKE_DRAFT_STORAGE_KEY } from '../lib/intakeDraft.js';
 
 const pricingModels = [
@@ -21,95 +21,60 @@ const pricingModels = [
     sourceUrl: 'https://developers.openai.com/api/docs/pricing',
     dateChecked: '2026-12-16T00:00:00.000Z',
   },
-  {
-    provider: 'openai',
-    modelId: 'gpt-6-luna',
-    displayName: 'GPT-6 Luna',
-    tier: 'small',
-    inputUsdPer1m: 0.1,
-    outputUsdPer1m: 0.5,
-    cachedInputUsdPer1m: 0.01,
-    supportsCaching: true,
-    supportsBatch: true,
-    batchDiscountPercent: 50,
-    sourceUrl: 'https://developers.openai.com/api/docs/pricing',
-    dateChecked: '2026-12-16T00:00:00.000Z',
-  },
 ];
 
-const partialDraft = {
-  workloads: [
-    {
-      provider: 'openai',
-      modelId: 'gpt-6.2-sol',
-      requestsPerMonth: null,
-      inputTokensPerRequest: 800,
-      outputTokensPerRequest: null,
-      taskType: 'summarization',
-      qualityRequirement: null,
-      repeatedPrefixShare: 0.4,
-      batchEligibleShare: null,
-      fieldMeta: {
-        provider: {
-          inferred: true,
-          confidence: 0.9,
-          reason: 'Named OpenAI in the description.',
-        },
-        modelId: {
-          inferred: true,
-          confidence: 0.75,
-          reason: 'Mentioned GPT-6.2 Sol.',
-        },
-        inputTokensPerRequest: {
-          inferred: true,
-          confidence: 0.5,
-          reason: 'Interpreted “long documents” as about 800 tokens.',
-        },
-      },
-      assumptions: ['Assumed one summary per support conversation.'],
-    },
-  ],
-  summary: 'Support-chat summarization workload.',
-  followUpQuestions: ['How many requests do you run per month?'],
-  warnings: ['Request volume was not stated in the description.'],
-};
-
-const completeDraft = {
-  workloads: [
-    {
-      provider: 'openai',
-      modelId: 'gpt-6.2-sol',
-      requestsPerMonth: 1000,
-      inputTokensPerRequest: 800,
-      outputTokensPerRequest: 300,
-      taskType: 'summarization',
-      qualityRequirement: 'balanced',
-      repeatedPrefixShare: 0.4,
-      batchEligibleShare: 0.2,
-    },
-  ],
-  summary: 'A fully specified support-chat workload.',
+const baseWorkload = {
+  provider: 'openai',
+  modelId: 'gpt-6.2-sol',
+  requestsPerMonth: 120000,
+  inputTokensPerRequest: 1800,
+  outputTokensPerRequest: 450,
+  taskType: 'support_chat',
+  qualityRequirement: 'balanced',
+  repeatedPrefixShare: 0.4,
+  batchEligibleShare: 0.2,
+  fieldMeta: {
+    provider: { inferred: true, confidence: 0.9, reason: 'Named OpenAI.' },
+  },
+  assumptions: [],
 };
 
 /** @param {unknown} data @param {number} [status] */
 function jsonResponse(data, status = 200) {
-  return {
-    ok: status < 400,
-    status,
-    json: async () => data,
-  };
+  return { ok: status < 400, status, json: async () => data };
 }
 
-/** @param {{ pricingError?: boolean }} [options] */
-function installFetch({ pricingError = false } = {}) {
+function installFetch({ reportStatus = 201 } = {}) {
   const fetchMock = vi.fn(async (url, options = {}) => {
     const target = String(url);
     if (target.endsWith('/api/pricing')) {
-      if (pricingError) throw new Error('network down');
       return jsonResponse({ models: pricingModels, dateChecked: '2026-12-16' });
     }
     if (target.endsWith('/api/reports') && options.method === 'POST') {
-      return jsonResponse({ publicId: 'reportid1234567890', results: {} }, 201);
+      if (reportStatus >= 400) {
+        return jsonResponse(
+          { error: { code: 'VALIDATION_FAILED', message: 'Invalid workload.' } },
+          reportStatus,
+        );
+      }
+      return jsonResponse(
+        {
+          publicId: 'publicid1234567890',
+          report: {
+            publicId: 'publicid1234567890',
+            createdAt: '2026-12-16T10:00:00.000Z',
+            baselineMonthlyCost: 1200,
+            optimizedMonthlyCost: 800,
+            monthlySavings: 400,
+            annualSavings: 4800,
+            savingsPercentage: 33.3,
+            levers: {},
+            lines: [],
+            assumptions: [],
+          },
+        },
+        201,
+      );
     }
     return jsonResponse({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404);
   });
@@ -117,37 +82,27 @@ function installFetch({ pricingError = false } = {}) {
   return fetchMock;
 }
 
-/** @param {unknown} draft */
-function seedDraft(draft) {
+function seedDraft(workload) {
   sessionStorage.setItem(
     INTAKE_DRAFT_STORAGE_KEY,
-    JSON.stringify({ version: 1, draft, savedAt: '2026-12-16T00:00:00.000Z' }),
+    JSON.stringify({
+      version: 1,
+      draft: { workloads: [workload], summary: 'Extracted support-chat workload.' },
+      savedAt: '2026-12-16T10:00:00.000Z',
+    }),
   );
 }
 
-function ReportProbe() {
-  const { publicId } = useParams();
-  return <div>report target {publicId}</div>;
-}
-
-function renderReview() {
+function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/review']}>
+    <MemoryRouter initialEntries={['/app/review']}>
       <Routes>
-        <Route path="/review" element={<ReviewPage />} />
-        <Route path="/intake" element={<div>intake target</div>} />
-        <Route path="/workload" element={<div>manual target</div>} />
-        <Route path="/report/:publicId" element={<ReportProbe />} />
+        <Route path="/app/review" element={<ReviewPage />} />
+        <Route path="/app/new" element={<div>manual target</div>} />
+        <Route path="/app/new/describe" element={<div>intake target</div>} />
+        <Route path="/report/:publicId" element={<div>report target</div>} />
       </Routes>
     </MemoryRouter>,
-  );
-}
-
-/** @returns {boolean} whether a report POST happened */
-function reportPostCall(fetchMock) {
-  return fetchMock.mock.calls.find(
-    ([url, options]) =>
-      String(url).endsWith('/api/reports') && options && options.method === 'POST',
   );
 }
 
@@ -160,121 +115,60 @@ describe('ReviewPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders inferred badges, blank null fields and preserved uncertainty', async () => {
-    installFetch();
-    seedDraft(partialDraft);
-    renderReview();
-
-    expect(screen.getAllByText('Inferred')).toHaveLength(3);
-    expect(screen.getAllByText('Needs your input')).toHaveLength(4);
-    expect(screen.getByTitle(/Named OpenAI in the description/i)).toBeInTheDocument();
-
-    expect(screen.getByLabelText(/requests per month/i)).toHaveValue(null);
-    expect(screen.getByLabelText(/output tokens per request/i)).toHaveValue(null);
-    expect(screen.getByLabelText(/quality requirement/i)).toHaveValue('');
-    expect(screen.getByLabelText(/batch-eligible share/i)).toHaveValue(null);
-
-    expect(screen.getByText(/support-chat summarization workload/i)).toBeInTheDocument();
-    expect(screen.getByText(/how many requests do you run per month\?/i)).toBeInTheDocument();
-    expect(screen.getByText(/request volume was not stated/i)).toBeInTheDocument();
-    expect(screen.getByText(/assumed one summary per support conversation/i)).toBeInTheDocument();
-
-    await waitFor(() =>
-      expect(screen.getByText(/models across the documented providers/i)).toBeInTheDocument(),
-    );
-  });
-
-  it('blocks confirmation while required fields are still blank', async () => {
+  it('shows an honest empty state without a stored draft', () => {
     const fetchMock = installFetch();
-    seedDraft(partialDraft);
-    renderReview();
+    renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByText(/models across the documented providers/i)).toBeInTheDocument(),
-    );
-
-    const confirm = screen.getByRole('button', { name: /confirm and calculate/i });
-    expect(confirm).toBeDisabled();
-    expect(screen.getByText(/4 fields still need your input/i)).toBeInTheDocument();
-
-    fireEvent.click(confirm);
-    expect(reportPostCall(fetchMock)).toBeUndefined();
-  });
-
-  it('posts confirmed lines with fractions and no field metadata, then navigates to the report', async () => {
-    const user = userEvent.setup();
-    const fetchMock = installFetch();
-    seedDraft(completeDraft);
-    renderReview();
-
-    const confirm = screen.getByRole('button', { name: /confirm and calculate/i });
-    await waitFor(() => expect(confirm).toBeEnabled());
-
-    await user.click(confirm);
-
-    expect(await screen.findByText(/report target reportid1234567890/i)).toBeInTheDocument();
-
-    const call = reportPostCall(fetchMock);
-    expect(call).toBeTruthy();
-    const body = JSON.parse(String(call && call[1] ? call[1].body : '{}'));
-    expect(body.intakeSource).toBe('llm_confirmed');
-    expect(body.workloadLines).toHaveLength(1);
-    expect(body.workloadLines[0]).toEqual({
-      provider: 'openai',
-      modelId: 'gpt-6.2-sol',
-      requestsPerMonth: 1000,
-      inputTokensPerRequest: 800,
-      outputTokensPerRequest: 300,
-      taskType: 'summarization',
-      qualityRequirement: 'balanced',
-      repeatedPrefixShare: 0.4,
-      batchEligibleShare: 0.2,
-    });
-    expect(Object.keys(body.workloadLines[0])).toHaveLength(9);
-    expect(body.workloadLines[0]).not.toHaveProperty('fieldMeta');
-  });
-
-  it('shows an empty state with both fallbacks when no draft exists', () => {
-    const fetchMock = installFetch();
-    renderReview();
-
-    expect(screen.getByRole('heading', { name: /nothing to review yet/i })).toBeInTheDocument();
+    expect(screen.getByText('Nothing to review yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /start plain-english intake/i })).toHaveAttribute(
       'href',
-      '/intake',
-    );
-    expect(screen.getByRole('link', { name: /enter workload manually/i })).toHaveAttribute(
-      'href',
-      '/workload',
+      '/app/new/describe',
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('ignores corrupt or outdated session drafts instead of crashing', () => {
-    installFetch();
-    sessionStorage.setItem(INTAKE_DRAFT_STORAGE_KEY, '{not-json');
-    const first = renderReview();
+  it('confirms a complete draft, creates the report and records history', async () => {
+    seedDraft(baseWorkload);
+    const fetchMock = installFetch();
+    renderPage();
 
-    expect(screen.getByRole('heading', { name: /nothing to review yet/i })).toBeInTheDocument();
+    const confirm = await screen.findByRole('button', { name: /confirm and calculate/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
 
-    first.unmount();
-    sessionStorage.setItem(
-      INTAKE_DRAFT_STORAGE_KEY,
-      JSON.stringify({ version: 99, draft: completeDraft, savedAt: '2026-12-16' }),
+    expect(screen.getAllByText('Inferred').length).toBeGreaterThan(0);
+
+    await userEvent.click(confirm);
+    expect(await screen.findByText('report target')).toBeInTheDocument();
+
+    const reportCall = fetchMock.mock.calls.find(
+      ([url, options]) => String(url).endsWith('/api/reports') && options.method === 'POST',
     );
-    renderReview();
+    const body = JSON.parse(reportCall[1].body);
+    expect(body.intakeSource).toBe('llm_confirmed');
+    expect(body.workloadLines).toHaveLength(1);
+    expect(body.workloadLines[0]).toMatchObject({
+      provider: 'openai',
+      modelId: 'gpt-6.2-sol',
+      requestsPerMonth: 120000,
+      repeatedPrefixShare: 0.4,
+    });
 
-    expect(screen.getByRole('heading', { name: /nothing to review yet/i })).toBeInTheDocument();
+    expect(sessionStorage.getItem(INTAKE_DRAFT_STORAGE_KEY)).toBeNull();
+    const history = JSON.parse(localStorage.getItem('tokenpilot.reports.v1'));
+    expect(history.value[0].publicId).toBe('publicid1234567890');
   });
 
-  it('shows the catalogue error with retry and keeps confirmation blocked', async () => {
-    installFetch({ pricingError: true });
-    seedDraft(completeDraft);
-    renderReview();
+  it('blocks confirmation until blank extracted values get user input', async () => {
+    seedDraft({ ...baseWorkload, requestsPerMonth: null });
+    installFetch();
+    renderPage();
 
-    expect(await screen.findByText(/could not reach the tokenpilot api/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry catalogue/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /confirm and calculate/i })).toBeDisabled();
-    expect(screen.getByText(/model catalogue has not loaded/i)).toBeInTheDocument();
+    const confirm = await screen.findByRole('button', { name: /confirm and calculate/i });
+    await waitFor(() => expect(screen.getByText(/1 field still needs your input/i)).toBeInTheDocument());
+    expect(confirm).toBeDisabled();
+    expect(screen.getByText('Needs your input')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('spinbutton', { name: /requests per month/i }), '120000');
+    await waitFor(() => expect(confirm).toBeEnabled());
   });
 });

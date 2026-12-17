@@ -7,7 +7,14 @@ import {
   TASK_TYPES,
 } from '@tokenpilot/shared';
 
-import { describedBy, inputClass, selectClass } from '../FormField.jsx';
+import { Input } from '../ui/input.jsx';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select.jsx';
 import InferredBadge from './InferredBadge.jsx';
 import NeedsInputBadge from './NeedsInputBadge.jsx';
 import ReviewField from './ReviewField.jsx';
@@ -52,24 +59,33 @@ export default function ReviewLineCard({
     return nodes.length > 0 ? <>{nodes}</> : null;
   }
 
-  /**
-   * @param {string} field
-   * @param {string} [hintMarker]
-   */
-  function describedFor(field, hintMarker = 'hint') {
-    return describedBy(idFor(field), {
-      hint: hintMarker,
-      error: errors[field],
-    });
+  /** @param {string} field */
+  function describedFor(field) {
+    const id = idFor(field);
+    return errors[field] ? `${id}-hint ${id}-error` : `${id}-hint`;
   }
 
+  const modelHint = selectedModel
+    ? `${selectedModel.tier} tier · cached input ${
+        selectedModel.supportsCaching ? 'documented' : 'not documented'
+      } · batch ${selectedModel.supportsBatch ? 'documented' : 'not documented'}`
+    : line.modelId
+      ? `Stored value “${line.modelId}” ${
+          catalogueReady
+            ? 'is not in the current catalogue'
+            : 'is being checked against the catalogue'
+        }. Choose a model to replace it.`
+      : 'Model list comes from the official price catalogue.';
+
   return (
-    <fieldset className="rounded-xl border border-white/8 bg-ink-900/60 p-4 sm:p-5">
+    <fieldset className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
       <legend className="sr-only">Extracted workload {lineNumber}</legend>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-white">Extracted workload {lineNumber}</h3>
-        <p className="text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <h3 className="text-sm font-semibold tracking-tight text-foreground">
+          Extracted workload {lineNumber}
+        </h3>
+        <p className="text-xs text-muted-foreground">
           {missing.length > 0
             ? `${missing.length} field${missing.length === 1 ? '' : 's'} left blank by the extraction`
             : 'All nine fields are present'}
@@ -84,59 +100,65 @@ export default function ReviewLineCard({
           error={errors.provider}
           badge={badgesFor('provider')}
         >
-          <select
-            id={idFor('provider')}
-            className={selectClass}
+          <Select
             value={line.provider}
-            onChange={(event) => onChange('provider', event.target.value)}
-            aria-required="true"
-            aria-invalid={errors.provider ? 'true' : undefined}
-            aria-describedby={describedFor('provider', 'hint')}
+            onValueChange={(value) => onChange('provider', value)}
           >
-            <option value="">Choose a provider…</option>
-            {PROVIDERS.map((provider) => (
-              <option key={provider} value={provider}>
-                {PROVIDER_LABELS[provider]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={idFor('provider')}
+              className="w-full"
+              aria-required="true"
+              aria-invalid={errors.provider ? 'true' : undefined}
+              aria-describedby={describedFor('provider')}
+            >
+              <SelectValue placeholder="Choose a provider…" />
+            </SelectTrigger>
+            <SelectContent>
+              {PROVIDERS.map((provider) => (
+                <SelectItem key={provider} value={provider}>
+                  {PROVIDER_LABELS[provider]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </ReviewField>
 
         <ReviewField
           id={idFor('modelId')}
           label="Model"
-          hint={
-            selectedModel
-              ? `${selectedModel.tier} tier · cached input ${
-                  selectedModel.supportsCaching ? 'documented' : 'not documented'
-                } · batch ${selectedModel.supportsBatch ? 'documented' : 'not documented'}`
-              : 'Model list comes from the official price catalogue.'
-          }
+          hint={modelHint}
           error={errors.modelId}
           badge={badgesFor('modelId')}
         >
-          <select
-            id={idFor('modelId')}
-            className={selectClass}
+          <Select
             value={line.modelId}
-            onChange={(event) => onChange('modelId', event.target.value)}
-            aria-required="true"
-            aria-invalid={errors.modelId ? 'true' : undefined}
-            aria-describedby={describedFor('modelId', 'hint')}
+            onValueChange={(value) => onChange('modelId', value)}
           >
-            <option value="">Choose a model…</option>
-            {line.modelId && !selectedModel ? (
-              <option value={line.modelId} disabled>
-                {line.modelId}{' '}
-                {catalogueReady ? '(not in the current catalogue)' : '(loading catalogue…)'}
-              </option>
-            ) : null}
-            {modelsForProvider.map((model) => (
-              <option key={model.modelId} value={model.modelId}>
-                {model.displayName}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={idFor('modelId')}
+              className="w-full"
+              aria-required="true"
+              aria-invalid={errors.modelId ? 'true' : undefined}
+              aria-describedby={describedFor('modelId')}
+            >
+              <SelectValue placeholder="Choose a model…" />
+            </SelectTrigger>
+            <SelectContent>
+              {line.modelId && !selectedModel ? (
+                <SelectItem value={line.modelId} disabled>
+                  {line.modelId}{' '}
+                  {catalogueReady
+                    ? '(not in the current catalogue)'
+                    : '(loading catalogue…)'}
+                </SelectItem>
+              ) : null}
+              {modelsForProvider.map((model) => (
+                <SelectItem key={model.modelId} value={model.modelId}>
+                  {model.displayName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </ReviewField>
 
         <ReviewField
@@ -146,19 +168,19 @@ export default function ReviewLineCard({
           error={errors.requestsPerMonth}
           badge={badgesFor('requestsPerMonth')}
         >
-          <input
+          <Input
             id={idFor('requestsPerMonth')}
             type="number"
             inputMode="numeric"
             min="0"
             step="1"
             placeholder="e.g. 120000"
-            className={inputClass}
+            className="w-full"
             value={line.requestsPerMonth}
             onChange={(event) => onChange('requestsPerMonth', event.target.value)}
             aria-required="true"
             aria-invalid={errors.requestsPerMonth ? 'true' : undefined}
-            aria-describedby={describedFor('requestsPerMonth', 'hint')}
+            aria-describedby={describedFor('requestsPerMonth')}
           />
         </ReviewField>
 
@@ -169,19 +191,19 @@ export default function ReviewLineCard({
           error={errors.inputTokensPerRequest}
           badge={badgesFor('inputTokensPerRequest')}
         >
-          <input
+          <Input
             id={idFor('inputTokensPerRequest')}
             type="number"
             inputMode="numeric"
             min="0"
             step="1"
             placeholder="e.g. 1800"
-            className={inputClass}
+            className="w-full"
             value={line.inputTokensPerRequest}
             onChange={(event) => onChange('inputTokensPerRequest', event.target.value)}
             aria-required="true"
             aria-invalid={errors.inputTokensPerRequest ? 'true' : undefined}
-            aria-describedby={describedFor('inputTokensPerRequest', 'hint')}
+            aria-describedby={describedFor('inputTokensPerRequest')}
           />
         </ReviewField>
 
@@ -192,19 +214,19 @@ export default function ReviewLineCard({
           error={errors.outputTokensPerRequest}
           badge={badgesFor('outputTokensPerRequest')}
         >
-          <input
+          <Input
             id={idFor('outputTokensPerRequest')}
             type="number"
             inputMode="numeric"
             min="0"
             step="1"
             placeholder="e.g. 450"
-            className={inputClass}
+            className="w-full"
             value={line.outputTokensPerRequest}
             onChange={(event) => onChange('outputTokensPerRequest', event.target.value)}
             aria-required="true"
             aria-invalid={errors.outputTokensPerRequest ? 'true' : undefined}
-            aria-describedby={describedFor('outputTokensPerRequest', 'hint')}
+            aria-describedby={describedFor('outputTokensPerRequest')}
           />
         </ReviewField>
 
@@ -215,22 +237,27 @@ export default function ReviewLineCard({
           error={errors.taskType}
           badge={badgesFor('taskType')}
         >
-          <select
-            id={idFor('taskType')}
-            className={selectClass}
+          <Select
             value={line.taskType}
-            onChange={(event) => onChange('taskType', event.target.value)}
-            aria-required="true"
-            aria-invalid={errors.taskType ? 'true' : undefined}
-            aria-describedby={describedFor('taskType', 'hint')}
+            onValueChange={(value) => onChange('taskType', value)}
           >
-            <option value="">Choose a task type…</option>
-            {TASK_TYPES.map((task) => (
-              <option key={task} value={task}>
-                {TASK_TYPE_LABELS[task]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={idFor('taskType')}
+              className="w-full"
+              aria-required="true"
+              aria-invalid={errors.taskType ? 'true' : undefined}
+              aria-describedby={describedFor('taskType')}
+            >
+              <SelectValue placeholder="Choose a task type…" />
+            </SelectTrigger>
+            <SelectContent>
+              {TASK_TYPES.map((task) => (
+                <SelectItem key={task} value={task}>
+                  {TASK_TYPE_LABELS[task]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </ReviewField>
 
         <ReviewField
@@ -240,22 +267,27 @@ export default function ReviewLineCard({
           error={errors.qualityRequirement}
           badge={badgesFor('qualityRequirement')}
         >
-          <select
-            id={idFor('qualityRequirement')}
-            className={selectClass}
+          <Select
             value={line.qualityRequirement}
-            onChange={(event) => onChange('qualityRequirement', event.target.value)}
-            aria-required="true"
-            aria-invalid={errors.qualityRequirement ? 'true' : undefined}
-            aria-describedby={describedFor('qualityRequirement', 'hint')}
+            onValueChange={(value) => onChange('qualityRequirement', value)}
           >
-            <option value="">Choose a quality requirement…</option>
-            {QUALITY_REQUIREMENTS.map((quality) => (
-              <option key={quality} value={quality}>
-                {QUALITY_REQUIREMENT_LABELS[quality]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              id={idFor('qualityRequirement')}
+              className="w-full"
+              aria-required="true"
+              aria-invalid={errors.qualityRequirement ? 'true' : undefined}
+              aria-describedby={describedFor('qualityRequirement')}
+            >
+              <SelectValue placeholder="Choose a quality requirement…" />
+            </SelectTrigger>
+            <SelectContent>
+              {QUALITY_REQUIREMENTS.map((quality) => (
+                <SelectItem key={quality} value={quality}>
+                  {QUALITY_REQUIREMENT_LABELS[quality]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </ReviewField>
 
         <ReviewField
@@ -266,24 +298,24 @@ export default function ReviewLineCard({
           badge={badgesFor('repeatedPrefixShare')}
         >
           <div className="relative">
-            <input
+            <Input
               id={idFor('repeatedPrefixShare')}
               type="number"
               inputMode="decimal"
               min="0"
               max="100"
-              step="1"
-              placeholder="0"
-              className={`${inputClass} pr-9`}
+              step="0.1"
+              placeholder="e.g. 40"
+              className="w-full pr-8"
               value={line.repeatedPrefixShare}
               onChange={(event) => onChange('repeatedPrefixShare', event.target.value)}
               aria-required="true"
               aria-invalid={errors.repeatedPrefixShare ? 'true' : undefined}
-              aria-describedby={describedFor('repeatedPrefixShare', 'hint')}
+              aria-describedby={describedFor('repeatedPrefixShare')}
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-500"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-subtle-foreground"
             >
               %
             </span>
@@ -298,24 +330,24 @@ export default function ReviewLineCard({
           badge={badgesFor('batchEligibleShare')}
         >
           <div className="relative">
-            <input
+            <Input
               id={idFor('batchEligibleShare')}
               type="number"
               inputMode="decimal"
               min="0"
               max="100"
-              step="1"
-              placeholder="0"
-              className={`${inputClass} pr-9`}
+              step="0.1"
+              placeholder="e.g. 20"
+              className="w-full pr-8"
               value={line.batchEligibleShare}
               onChange={(event) => onChange('batchEligibleShare', event.target.value)}
               aria-required="true"
               aria-invalid={errors.batchEligibleShare ? 'true' : undefined}
-              aria-describedby={describedFor('batchEligibleShare', 'hint')}
+              aria-describedby={describedFor('batchEligibleShare')}
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-500"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-subtle-foreground"
             >
               %
             </span>
@@ -324,11 +356,11 @@ export default function ReviewLineCard({
       </div>
 
       {line.assumptions.length > 0 ? (
-        <div className="mt-4 border-t border-white/5 pt-3">
-          <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
+        <div className="mt-4 border-t border-border pt-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Extraction assumptions
           </h4>
-          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-400">
+          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-foreground">
             {line.assumptions.map((assumption, assumptionIndex) => (
               <li key={assumptionIndex}>{assumption}</li>
             ))}
@@ -337,7 +369,7 @@ export default function ReviewLineCard({
       ) : null}
 
       {missing.length > 0 ? (
-        <p className="mt-4 border-t border-white/5 pt-3 text-xs leading-5 text-amber-100/80">
+        <p className="mt-4 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
           Fields marked “Needs your input” were not stated in your description. Nothing was filled in
           automatically.
         </p>

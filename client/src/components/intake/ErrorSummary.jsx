@@ -1,3 +1,8 @@
+import { AlertCircle } from 'lucide-react';
+
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert.jsx';
+import { Badge } from '../ui/badge.jsx';
+
 /**
  * The only role="alert" surface in the intake/review flow: a summary of an
  * extraction or report-creation failure. Nothing is hidden or auto-retried.
@@ -15,17 +20,17 @@ export default function ErrorSummary({
   className = '',
 }) {
   return (
-    <div
-      role="alert"
-      className={`rounded-lg border border-rose-400/25 bg-rose-400/[0.06] px-4 py-3 text-sm leading-6 text-rose-100 ${className}`}
-    >
-      <p className="font-medium text-rose-100">{title}</p>
-      {message ? <p className="mt-1 text-rose-100/90">{message}</p> : null}
-      {code ? (
-        <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-rose-200/70">
-          Error code: {code}
-        </p>
-      ) : null}
-    </div>
+    <Alert variant="destructive" role="alert" className={className}>
+      <AlertCircle aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-1">
+        <AlertTitle>{title}</AlertTitle>
+        {message ? <AlertDescription>{message}</AlertDescription> : null}
+        {code ? (
+          <Badge variant="outline" className="font-mono text-[11px] font-normal tracking-normal">
+            Error code: {code}
+          </Badge>
+        ) : null}
+      </div>
+    </Alert>
   );
 }

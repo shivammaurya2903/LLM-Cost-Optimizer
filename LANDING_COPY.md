@@ -11,8 +11,8 @@ collected.
 - Subhead: *TokenPilot turns a workload profile into a deterministic cost estimate: what you pay
   today, what the same work could cost with routing, caching, and batch processing — and exactly
   which assumptions produced the gap.*
-- Primary CTA: **Analyze a workload** (`/workload`)
-- Secondary CTA: **Describe it in plain English** (`/intake`)
+- Primary CTA: **Analyze a workload** (`/app/new`)
+- Secondary CTA: **Describe it in plain English** (`/app/new/describe`)
 - Micro-trust: No provider API keys · No production changes · Dated pricing sources · Estimates, not
   promises
 
@@ -50,6 +50,13 @@ actually needs the expensive model?” Most optimization advice is generic — y
    being invented. Nothing is priced until you confirm.
 3. **Read the math** — A server-side engine applies optimizations in a fixed order, so no token is
    discounted twice. Monthly/annual estimates, per-lever contributions, shareable report.
+
+## Product capabilities
+
+- **Cost comparison** — Current spend against optimized spend, per line and in total.
+- **Lever attribution** — Every saving is attributed to the lever that produced it.
+- **Model comparison table** — Official token prices for the exact model IDs you select.
+- **Privacy-safe sharing** — Public links expose the estimate, never credentials or account data.
 
 ## Levers
 
@@ -93,4 +100,4 @@ actual provider-wide discount and is labeled in every report.
 **Start with the workload you already know.**
 Five minutes of input, a deterministic estimate, and a report you can share with finance or your
 platform team.
-Button: **Analyze your LLM spend**
+Button: **Analyze your LLM spend** (`/app/new`)

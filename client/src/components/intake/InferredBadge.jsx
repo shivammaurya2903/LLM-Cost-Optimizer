@@ -1,25 +1,37 @@
+import { Sparkles } from 'lucide-react';
+
+import { Badge } from '../ui/badge.jsx';
 import { confidenceLabel, inferenceSummary } from '../../lib/intakeDraft.js';
 
 /**
  * Provenance badge for a value the extraction guessed. The confidence and
- * reason are available in the tooltip and in the accessible title text.
+ * reason are available in the tooltip and in the accessible label.
  * @param {{ meta: import('../../lib/intakeDraft.js').InferredFieldMeta|undefined }} props
  */
 export default function InferredBadge({ meta }) {
-  const confidence = confidenceLabel(meta);
   const summary = inferenceSummary(meta);
+  const confidence = confidenceLabel(meta);
+  const percent =
+    meta && typeof meta.confidence === 'number' && Number.isFinite(meta.confidence)
+      ? `${Math.round(meta.confidence * 100)}%`
+      : null;
 
   return (
-    <span
+    <Badge
+      variant="teal"
       title={summary || 'Inferred by the extraction'}
-      className="inline-flex items-center gap-1 rounded-full border border-signal-400/30 bg-signal-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-signal-300"
+      aria-label={
+        summary || 'Inferred value. Check it before confirming; nothing is calculated automatically.'
+      }
+      className="gap-1 px-1.5 font-medium"
     >
+      <Sparkles aria-hidden="true" className="size-3" />
       <span>Inferred</span>
-      {confidence ? (
-        <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-signal-200/80">
-          {confidence}
+      {percent ? (
+        <span className="font-normal opacity-80" title={confidence ?? undefined}>
+          {percent}
         </span>
       ) : null}
-    </span>
+    </Badge>
   );
 }

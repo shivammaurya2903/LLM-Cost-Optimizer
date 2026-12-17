@@ -1,3 +1,19 @@
+import { AlertTriangle } from 'lucide-react';
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../ui/alert.jsx';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../ui/card.jsx';
+import { formatDateTime } from '../../lib/format.js';
+
 /**
  * Preserves the extraction's own uncertainty: summary, open questions and
  * warnings. Nothing here is turned into a value or a calculation.
@@ -11,56 +27,58 @@ export default function ReviewDraftNotes({ draft, savedAt }) {
   const warnings = draft.warnings ?? [];
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-xl border border-white/8 bg-ink-900/60 p-4">
-        <h2 className="text-sm font-semibold text-white">Extraction, not calculation</h2>
-        <p className="mt-2 text-xs leading-5 text-slate-400">
-          These fields are a draft produced from your description. Blanks stay blank, guessed values
-          are labelled, and nothing is priced until you press “Confirm and calculate”.
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-semibold tracking-tight">Extraction notes</CardTitle>
+        <CardDescription>
+          Draft saved <time dateTime={savedAt}>{formatDateTime(savedAt)}</time>. This is a draft
+          from your description, not a calculation.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {draft.summary ? (
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              What the extraction understood
+            </h3>
+            <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{draft.summary}</p>
+          </section>
+        ) : null}
+
+        {followUpQuestions.length > 0 ? (
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Follow-up questions
+            </h3>
+            <ul className="mt-1.5 list-disc space-y-1.5 pl-4 text-sm leading-6 text-muted-foreground">
+              {followUpQuestions.map((question, index) => (
+                <li key={index}>{question}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {warnings.length > 0 ? (
+          <Alert variant="warning">
+            <AlertTriangle aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <AlertTitle>Extraction warnings</AlertTitle>
+              <AlertDescription>
+                <ul className="list-disc space-y-1 pl-4">
+                  {warnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </div>
+          </Alert>
+        ) : null}
+
+        <p className="border-t border-border pt-3 text-xs leading-5 text-subtle-foreground">
+          On confirm, only the nine fields per line are sent to the cost engine. Your description is
+          not sent again and is not part of the report.
         </p>
-        <p className="mt-2 font-mono text-[11px] text-slate-500">
-          Draft saved in this browser session.
-        </p>
-        <p className="sr-only">Draft timestamp: {savedAt}</p>
-      </section>
-
-      {draft.summary ? (
-        <section className="rounded-xl border border-white/8 bg-ink-900/60 p-4">
-          <h2 className="text-sm font-semibold text-white">What the extraction understood</h2>
-          <p className="mt-2 text-xs leading-5 text-slate-400">{draft.summary}</p>
-        </section>
-      ) : null}
-
-      {followUpQuestions.length > 0 ? (
-        <section className="rounded-xl border border-white/8 bg-ink-900/60 p-4">
-          <h2 className="text-sm font-semibold text-white">Questions still open</h2>
-          <ul className="mt-2 list-disc space-y-2 pl-4 text-xs leading-5 text-slate-400">
-            {followUpQuestions.map((question, index) => (
-              <li key={index}>{question}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {warnings.length > 0 ? (
-        <section className="rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4">
-          <h2 className="text-sm font-semibold text-amber-100">Extraction warnings</h2>
-          <ul className="mt-2 list-disc space-y-2 pl-4 text-xs leading-5 text-amber-100/80">
-            {warnings.map((warning, index) => (
-              <li key={index}>{warning}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="rounded-xl border border-white/8 bg-ink-900/60 p-4">
-        <h2 className="text-sm font-semibold text-white">What happens on confirm</h2>
-        <p className="mt-2 text-xs leading-5 text-slate-400">
-          The nine fields per line are sent to the cost engine, which recomputes everything from
-          official price snapshots. Your description is not sent again and is not part of the
-          report.
-        </p>
-      </section>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
