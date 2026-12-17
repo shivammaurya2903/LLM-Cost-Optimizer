@@ -11,7 +11,7 @@ import {
 } from '../../../src/services/llm/prompts.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const promptsDoc = readFileSync(path.resolve(here, '../../../../PROMPTS.md'), 'utf8').replace(
+const promptsDoc = readFileSync(path.resolve(here, '../../../../docs/PROMPTS.md'), 'utf8').replace(
   /\r\n/g,
   '\n',
 );

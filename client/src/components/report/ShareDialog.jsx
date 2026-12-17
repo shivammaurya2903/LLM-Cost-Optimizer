@@ -11,8 +11,7 @@ import {
   DialogTitle,
 } from '../ui/dialog.jsx';
 import { Input } from '../ui/input.jsx';
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+import { API_BASE } from '../../lib/api.js';
 
 /**
  * Share sheet for the public snapshot: copy the link, open it, or print.

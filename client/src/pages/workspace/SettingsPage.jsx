@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.jsx';
+import { API_BASE } from '../../lib/api.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { useReportHistory } from '../../hooks/useReportHistory.js';
@@ -41,10 +42,7 @@ import { DRAFT_STORAGE_KEY } from '../../lib/workloadDraft.js';
 import { formatDateTime, formatNumber } from '../../lib/format.js';
 
 const INTAKE_TEXT_STORAGE_KEY = 'tokenpilot.intakeText.v1';
-const API_ENDPOINT = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(
-  /\/$/,
-  '',
-);
+const API_ENDPOINT = API_BASE || 'same origin (/api)';
 
 const ABOUT_ROWS = [
   {

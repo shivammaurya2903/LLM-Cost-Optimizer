@@ -1,6 +1,7 @@
 # API
 
-Base URL (local): `http://localhost:5000`. All request/response bodies are JSON. Every response
+Base URL (local): same origin via the Vite dev proxy (`/api`), or `http://localhost:5000` directly.
+All request/response bodies are JSON. Every response
 carries `x-request-id`; error envelopes repeat it for support. No deployment URL exists yet.
 
 ## Error envelope

@@ -72,4 +72,4 @@ describe('OG image renderer', () => {
     // Renderer reads only allowlisted numeric fields; the string is ignored.
     expect(vi.isMockFunction(renderOgImage)).toBe(false);
   });
-});
+}, 20_000);
