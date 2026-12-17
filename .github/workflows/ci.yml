@@ -40,7 +40,7 @@ jobs:
       CLIENT_ORIGINS: 'http://localhost:5173'
       LLM_API_KEY: ''
       RESEND_API_KEY: ''
-      VITE_API_BASE_URL: 'http://localhost:3001'
+      VITE_API_BASE_URL: 'http://localhost:5000'
 
     steps:
       - name: Checkout

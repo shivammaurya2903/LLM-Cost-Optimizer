@@ -45,12 +45,6 @@ const TIER_LABELS = {
   small: 'Small',
 };
 
-const TIER_VARIANTS = {
-  flagship: 'primary',
-  mid: 'default',
-  small: 'outline',
-};
-
 /**
  * Formats a per-1M-token USD price without hiding meaningful decimals.
  * Documented prices can be below one cent, so keep up to four decimals.
@@ -70,7 +64,7 @@ function formatUnitPrice(value) {
 }
 
 /**
- * @param {number|null|undefined} value
+ * @param {{ value: number|null|undefined }} props
  */
 function PriceValue({ value }) {
   const text = formatUnitPrice(value);
@@ -345,7 +339,15 @@ export default function PricingPage() {
                             {model.modelId}
                           </p>
                           <div className="mt-1.5">
-                            <Badge variant={TIER_VARIANTS[model.tier] ?? 'default'}>
+                            <Badge
+                              variant={
+                                model.tier === 'flagship'
+                                  ? 'primary'
+                                  : model.tier === 'small'
+                                    ? 'outline'
+                                    : 'default'
+                              }
+                            >
                               {TIER_LABELS[model.tier] ?? model.tier}
                             </Badge>
                           </div>

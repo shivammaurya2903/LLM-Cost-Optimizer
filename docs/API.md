@@ -1,6 +1,6 @@
 # API
 
-Base URL (local): `http://localhost:3001`. All request/response bodies are JSON. Every response
+Base URL (local): `http://localhost:5000`. All request/response bodies are JSON. Every response
 carries `x-request-id`; error envelopes repeat it for support. No deployment URL exists yet.
 
 ## Error envelope
@@ -84,8 +84,9 @@ max-age=3600`. Falls back to a static branded PNG if rendering fails. 422 for ma
 ### `GET /r/:publicId`
 Server-rendered HTML public report (no JavaScript) with Open Graph and Twitter metadata,
 `noindex, noarchive`, a strict CSP and escaped dynamic text. 404 renders a minimal HTML error page.
-Share links currently use the API origin (`${PUBLIC_API_URL}/r/:id`); no Vercel rewrite is configured
-yet.
+Primary user-facing share links use the SPA route (`${PUBLIC_APP_URL}/share/:id`); this endpoint
+remains the server-rendered preview/OG target (`${PUBLIC_API_URL}/r/:id`). No Vercel rewrite is
+configured yet.
 
 ### `POST /api/intake`
 `{ "text": "…" }`, 20–4 000 characters. Returns `{ "draft": {…} }` matching the strict intake schema:

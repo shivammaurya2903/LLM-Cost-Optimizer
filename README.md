@@ -45,7 +45,7 @@ shared/   Zod contracts and enums shared by both
    plain-English intake. Resend is optional locally.
 3. Copy `client/.env.example` to `client/.env`.
 4. `npm run db:generate && npm run db:migrate && npm run db:seed`
-5. `npm run dev` (API :3001, web :5173)
+5. `npm run dev` (API :5000, web :5173)
 
 ## Quality commands
 
@@ -64,7 +64,8 @@ otherwise.
 
 `GET /api/health` · `GET /api/pricing` · `POST /api/reports` · `GET /api/reports/:publicId` ·
 `GET /api/reports/:publicId/og.png` · `GET /r/:publicId` · `POST /api/intake` · `POST /api/leads`.
-Contracts, error envelope and rate limits: [API.md](./API.md).
+The frontend share route is `/share/:publicId`. Contracts, error envelope and rate limits:
+[API.md](./API.md).
 
 ## Important assumptions and limits
 

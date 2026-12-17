@@ -91,7 +91,7 @@ function describedBy(id, hint, error) {
  */
 function fieldAria(id, hint, error) {
   return {
-    'aria-invalid': error ? 'true' : undefined,
+    'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy(id, hint, error),
   };
 }
@@ -140,7 +140,7 @@ function FieldShell({ id, label, hint, error, suffix, className, children }) {
   );
 }
 
-function NumberField({ control, name, id, label, hint, emptyMessage, max, maxLabel, disabled }) {
+function NumberField({ control, name, id, label, hint = '', emptyMessage, max, maxLabel, disabled }) {
   return (
     <Controller
       control={control}
@@ -167,7 +167,7 @@ function NumberField({ control, name, id, label, hint, emptyMessage, max, maxLab
   );
 }
 
-function ShareField({ control, name, id, label, hint, emptyMessage, disabled }) {
+function ShareField({ control, name, id, label, hint, emptyMessage = 'Enter a percentage (0–100).', disabled }) {
   return (
     <Controller
       control={control}
@@ -214,7 +214,7 @@ function modelMeta(model) {
  * page only has to orchestrate submission.
  *
  * @param {{
- *   control: import('react-hook-form').Control<{ lines: Record<string, unknown>[] }>,
+ *   control: any,
  *   index: number,
  *   fieldId: string,
  *   lineCount: number,

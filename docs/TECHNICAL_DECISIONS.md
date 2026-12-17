@@ -382,10 +382,11 @@ captured from the running app. Checklist statuses change only with linked eviden
 
 ## Implementation addenda (2026-12-16)
 
-- **ADR-013:** public share links currently use the API origin `${PUBLIC_API_URL}/r/:publicId`; the
-  optional Vercel rewrite is not configured. Public pages are server-rendered with `noindex,
-  noarchive`, a strict CSP, escaped text and the allowlist projection; ids are 22-character
-  base64url values from 16 random bytes.
+- **ADR-013:** public share links resolve to the SPA route `${PUBLIC_APP_URL}/share/:publicId`,
+  while `${PUBLIC_API_URL}/r/:publicId` remains the server-rendered preview/OG target; the optional
+  Vercel rewrite is not configured. Server-rendered pages have `noindex, noarchive`, a strict CSP,
+  escaped text and the allowlist projection; ids are 22-character base64url values from 16 random
+  bytes.
 - **ADR-014:** dynamic OG images use Satori + resvg with bundled OFL Inter `woff` fonts (license file
   committed) and a 1-hour LRU cache (max 100). The fallback is a text-free branded PNG so it cannot
   fail on font loading.

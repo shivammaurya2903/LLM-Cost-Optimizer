@@ -42,7 +42,7 @@ function getPageLabel(pathname) {
   return PAGE_LABELS[pathname] ?? 'Workspace';
 }
 
-function WorkspaceNav({ onNavigate }) {
+function WorkspaceNav({ onNavigate = () => {} }) {
   return (
     <nav aria-label="Workspace" className="flex flex-1 flex-col overflow-y-auto px-3 py-4">
       <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-subtle-foreground">
@@ -60,7 +60,7 @@ function WorkspaceNav({ onNavigate }) {
   );
 }
 
-function WorkspaceSidebarFooter({ onNavigate }) {
+function WorkspaceSidebarFooter({ onNavigate = () => {} }) {
   return (
     <div className="border-t border-border p-3">
       <NavLink to="/app/settings" onClick={onNavigate} className={navItemClass}>

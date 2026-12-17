@@ -13,7 +13,7 @@ import { Input } from '../ui/input.jsx';
 import MetricCard from './MetricCard.jsx';
 import { formatPercent, formatUsd } from '../../lib/format.js';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 /**
  * Four headline metrics plus the labeling footnote.

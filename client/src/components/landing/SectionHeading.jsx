@@ -6,7 +6,7 @@ export function SectionEyebrow({ children }) {
   );
 }
 
-export function SectionHeading({ id, eyebrow, title, intro, className = '' }) {
+export function SectionHeading({ id, eyebrow, title, intro = '', className = '' }) {
   return (
     <div className={`max-w-2xl ${className}`}>
       {eyebrow ? <SectionEyebrow>{eyebrow}</SectionEyebrow> : null}

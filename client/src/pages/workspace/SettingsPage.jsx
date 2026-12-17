@@ -41,7 +41,7 @@ import { DRAFT_STORAGE_KEY } from '../../lib/workloadDraft.js';
 import { formatDateTime, formatNumber } from '../../lib/format.js';
 
 const INTAKE_TEXT_STORAGE_KEY = 'tokenpilot.intakeText.v1';
-const API_ENDPOINT = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001').replace(
+const API_ENDPOINT = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(
   /\/$/,
   '',
 );

@@ -1,6 +1,6 @@
 import { cn } from '../../lib/cn.js';
 
-/** @param {React.ComponentPropsWithoutRef<'input'>} props */
+/** @param {React.ComponentPropsWithRef<'input'>} props */
 function Input({ className, type = 'text', ...props }) {
   return (
     <input

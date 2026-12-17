@@ -23,7 +23,7 @@ if (!raw.DATABASE_URL) {
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(3001),
+  PORT: z.coerce.number().int().positive().default(5000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required (see server/.env.example)"),
   TEST_DATABASE_URL: z.string().optional(),
   CLIENT_ORIGINS: z.string().default("http://localhost:5173"),
@@ -36,7 +36,7 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("TokenPilot <onboarding@resend.dev>"),
   LEAD_NOTIFICATION_TO: z.string().optional(),
-  PUBLIC_API_URL: z.url().default("http://localhost:3001"),
+  PUBLIC_API_URL: z.url().default("http://localhost:5000"),
   PUBLIC_APP_URL: z.url().default("http://localhost:5173"),
 });
 

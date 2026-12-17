@@ -51,10 +51,11 @@ MySQL 8 (InnoDB) ← Prisma migrations + dated price seed (not applied locally y
 4. Confirmed lines use the same `POST /api/reports` path with `intakeSource=llm_confirmed`.
 
 ### Public report
-1. `/r/:publicId` is server-rendered from the allowlist sanitizer (escaped, no scripts, CSP,
-   `noindex`) with OG/Twitter metadata.
-2. `GET /api/reports/:publicId` returns the same privacy-safe snapshot.
-3. `GET /api/reports/:publicId/og.png` renders a cached 1200×630 PNG (Satori + resvg, bundled Inter
+1. `/share/:publicId` is the SPA public report route; it reads the same privacy-safe snapshot.
+2. `/r/:publicId` is server-rendered from the allowlist sanitizer (escaped, no scripts, CSP,
+   `noindex`) with OG/Twitter metadata and remains the crawler/OG target.
+3. `GET /api/reports/:publicId` returns the same privacy-safe snapshot.
+4. `GET /api/reports/:publicId/og.png` renders a cached 1200×630 PNG (Satori + resvg, bundled Inter
    fonts) with a static fallback.
 
 ## Cost engine
@@ -86,8 +87,9 @@ Meterline residual. Contributions telescope exactly to total savings in nano-USD
 - Frontend: Vercel project rooted at `client/`, `VITE_API_BASE_URL` set there.
 - Backend: Railway (Node + MySQL) or Render + managed MySQL; `prisma migrate deploy` + seed on
   release; `GET /api/health` for health checks.
-- Current share links use the API origin `${PUBLIC_API_URL}/r/:publicId`; a Vercel rewrite is optional
-  and not configured. No production URLs exist yet.
+- Share links use the frontend route `${PUBLIC_APP_URL}/share/:publicId`; the API origin
+  `${PUBLIC_API_URL}/r/:publicId` remains the server-rendered preview/OG target. A Vercel rewrite to
+  the frontend domain is optional and not configured. No production URLs exist yet.
 
 ## Known limitations
 

@@ -1,9 +1,24 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import DashboardPage from './DashboardPage.jsx';
+
+vi.mock('../components/report/CostComparisonChart.jsx', () => ({
+  default: () => <div>Cost comparison chart</div>,
+}));
+
+vi.mock('../components/report/ContributionChart.jsx', () => ({
+  default: () => <div>Contribution chart</div>,
+  LEVER_META: [
+    { key: 'routing', label: 'Intelligent routing', color: '#2563EB' },
+    { key: 'downgrade', label: 'Model downgrade', color: '#3B82F6' },
+    { key: 'caching', label: 'Prompt caching', color: '#14B8A6' },
+    { key: 'batch', label: 'Batch processing', color: '#2DD4BF' },
+    { key: 'meterline', label: 'Meterline (assumption)', color: '#94A3B8' },
+  ],
+}));
 
 /** @param {unknown} data @param {number} [status] */
 function jsonResponse(data, status = 200) {
@@ -96,18 +111,21 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     expect(await screen.findByText('Where your LLM spend is going.')).toBeInTheDocument();
-    expect(screen.getByText('$4,820.00')).toBeInTheDocument();
-    expect(screen.getByText('$3,410.00')).toBeInTheDocument();
-    expect(screen.getByText('$1,410.00')).toBeInTheDocument();
-    expect(screen.getByText('$16,920.00')).toBeInTheDocument();
-    expect(screen.getByText(/29\.3%/)).toBeInTheDocument();
+
+    const totals = within(screen.getByRole('region', { name: 'Report totals' }));
+    expect(totals.getByText('$4,820.00')).toBeInTheDocument();
+    expect(totals.getByText('$3,410.00')).toBeInTheDocument();
+    expect(totals.getByText('$1,410.00')).toBeInTheDocument();
+    expect(totals.getByText('$16,920.00')).toBeInTheDocument();
+    expect(totals.getByText(/29\.3%/)).toBeInTheDocument();
+
     expect(
       screen.getByText(/Routing moves a modeled share of summarization traffic/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/prices checked 2026-12-16/i)).toBeInTheDocument();
+    expect(screen.getByText(/prices checked Dec 16, 2026/i)).toBeInTheDocument();
     expect(
       /** @type {HTMLInputElement} */ (screen.getByLabelText('Public report URL')).value,
-    ).toContain('/r/abc123def456ghi789jkl0');
+    ).toContain('/share/abc123def456ghi789jkl0');
   });
 
   it('shows the Meterline CTA when estimated monthly savings exceed $1,000', async () => {
@@ -118,7 +136,10 @@ describe('DashboardPage', () => {
       await screen.findByText('Estimated savings exceed $1,000 per month.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Talk to Meterline' })).toBeInTheDocument();
-    expect(screen.getByText('Talk to Meterline about committed capacity')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Share a work email and Meterline can follow up about this report/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request a follow-up' })).toBeInTheDocument();
   });
 
   it('is honest for a low-savings workload and offers price-drop alerts', async () => {
@@ -135,7 +156,8 @@ describe('DashboardPage', () => {
     expect(
       await screen.findByText('The honest answer: limited optimization opportunity.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Get price-drop alerts for these models')).toBeInTheDocument();
+    expect(screen.getByText('Get notified when prices move.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Get price alerts' })).toBeInTheDocument();
     expect(
       screen.queryByText('Estimated savings exceed $1,000 per month.'),
     ).not.toBeInTheDocument();
@@ -153,13 +175,13 @@ describe('DashboardPage', () => {
     );
     renderDashboard();
 
-    await screen.findByText('Get price-drop alerts for these models');
+    await screen.findByText('Get notified when prices move.');
     await user.type(screen.getByLabelText(/work email/i), 'buyer@example.com');
-    await user.click(screen.getByRole('button', { name: /notify me about price drops/i }));
+    await user.click(screen.getByRole('button', { name: 'Get price alerts' }));
 
     await waitFor(() =>
       expect(
-        screen.getByText(/we received your details/i),
+        screen.getByText(/your details were received/i),
       ).toBeInTheDocument(),
     );
 
@@ -186,6 +208,6 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     expect(await screen.findByText('Report not found')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /analyze a workload/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /create an analysis/i })).toBeInTheDocument();
   });
 });
