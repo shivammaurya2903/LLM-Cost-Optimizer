@@ -10,9 +10,9 @@
     "test": "vitest run",
     "test:unit": "vitest run test/unit",
     "test:integration": "vitest run test/integration",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
+    "prisma:generate": "node scripts/run-prisma.js generate",
+    "prisma:migrate": "node scripts/run-prisma.js migrate dev",
+    "prisma:deploy": "node scripts/run-prisma.js migrate deploy",
     "prisma:seed": "node prisma/seed.js"
   },
   "prisma": {

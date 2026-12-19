@@ -86,6 +86,8 @@ export function createBudgetService({
   inputUsdPer1m = env.LLM_INPUT_USD_PER_1M,
   outputUsdPer1m = env.LLM_OUTPUT_USD_PER_1M,
 } = {}) {
+  /** @type {Promise<void>} */
+  let lockQueue = Promise.resolve();
   /**
    * Reads today's spend (UTC) and throws when the cap is reached or the check
    * itself fails. Never allows a provider call on an unverified budget.
@@ -169,12 +171,36 @@ export function createBudgetService({
         estimatedCostUsd: entry.estimatedCostUsd,
         message: error instanceof Error ? error.message : String(error),
       });
+      // Fail closed: an unrecorded paid call must not silently widen the cap.
+      throw new BudgetCheckFailedError(
+        'The LLM usage could not be recorded, so the request was stopped.',
+        { cause: error },
+      );
     }
 
     return { usageDate, estimatedCostUsd };
   }
 
-  return { assertBudgetAvailable, recordUsage };
+  /**
+   * Serializes budget-sensitive work (check → provider call → accounting) in
+   * this process. Prevents concurrent intakes from all passing the same spend
+   * check. Multi-instance deployments still need a shared store; this is the
+   * honest single-instance guarantee.
+   *
+   * @template T
+   * @param {() => Promise<T>} task
+   * @returns {Promise<T>}
+   */
+  function withBudgetLock(task) {
+    const run = lockQueue.then(task, task);
+    lockQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  return { assertBudgetAvailable, recordUsage, withBudgetLock };
 }
 
 /** Default budget service bound to the real clock, env prices and repository. */
@@ -201,4 +227,14 @@ export function assertBudgetAvailable() {
  */
 export function recordUsage(usage) {
   return budgetService.recordUsage(usage);
+}
+
+/**
+ * Convenience wrapper for the default budget lock.
+ * @template T
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+export function withBudgetLock(task) {
+  return budgetService.withBudgetLock(task);
 }

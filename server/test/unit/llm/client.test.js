@@ -114,6 +114,7 @@ describe('LLM client', () => {
     const body = requestBody(fetchImpl);
     expect(body.model).toBe('gpt-4o-mini');
     expect(body.temperature).toBe(0);
+    expect(body.max_tokens).toBe(2000);
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.messages).toHaveLength(2);
     expect(body.messages[0]).toMatchObject({ role: 'system' });
@@ -130,7 +131,7 @@ describe('LLM client', () => {
     const result = await client.extractDraft('We send 10,000 summarization requests per month.');
 
     expect(result.draft).toEqual(VALID_DRAFT);
-    expect(result.usage).toEqual({ inputTokens: 111, outputTokens: 22 });
+    expect(result.usage).toEqual({ inputTokens: 161, outputTokens: 27 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
 
     const repairBody = requestBody(fetchImpl, 1);
@@ -139,6 +140,24 @@ describe('LLM client', () => {
     expect(repairBody.messages[3].role).toBe('user');
     expect(repairBody.messages[3].content.toLowerCase()).toContain('rejected');
     expect(repairBody.messages[3].content.toLowerCase()).toContain('validation issues');
+  });
+
+  it('reports usage for every paid attempt and checks the budget before repair', async () => {
+    const { client } = makeClient([
+      completion('this is not json', { prompt_tokens: 50, completion_tokens: 5 }),
+      completion(JSON.stringify(VALID_DRAFT), { prompt_tokens: 111, completion_tokens: 22 }),
+    ]);
+    const onUsage = vi.fn();
+    const beforeRepair = vi.fn();
+
+    await client.extractDraft('We send 10,000 summarization requests per month.', {
+      onUsage,
+      beforeRepair,
+    });
+
+    expect(onUsage).toHaveBeenNthCalledWith(1, { inputTokens: 50, outputTokens: 5 });
+    expect(onUsage).toHaveBeenNthCalledWith(2, { inputTokens: 111, outputTokens: 22 });
+    expect(beforeRepair).toHaveBeenCalledTimes(1);
   });
 
   it('fails with LLM_INVALID_RESPONSE when both attempts are invalid JSON', async () => {

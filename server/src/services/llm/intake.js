@@ -42,19 +42,27 @@ export function createIntakeService({ client = llmClient, budget = budgetService
       throw new LlmNotConfiguredError();
     }
 
-    await budget.assertBudgetAvailable();
+    const run = async () => {
+      await budget.assertBudgetAvailable();
 
-    const { draft, usage } = await client.extractDraft(description);
+      const result = await client.extractDraft(description, {
+        onUsage: (usage) =>
+          budget.recordUsage({
+            provider: client.provider ?? 'openai',
+            model: client.model ?? env.LLM_MODEL,
+            inputTokens: usage?.inputTokens ?? 0,
+            outputTokens: usage?.outputTokens ?? 0,
+            endpoint: 'chat.completions',
+          }),
+        // Each paid attempt is recorded above, so the budget is re-checked
+        // before the repair attempt can spend again.
+        beforeRepair: () => budget.assertBudgetAvailable(),
+      });
 
-    await budget.recordUsage({
-      provider: client.provider ?? 'openai',
-      model: client.model ?? env.LLM_MODEL,
-      inputTokens: usage?.inputTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
-      endpoint: 'chat.completions',
-    });
+      return result.draft;
+    };
 
-    return draft;
+    return typeof budget.withBudgetLock === 'function' ? budget.withBudgetLock(run) : run();
   }
 
   return { extractWorkload, isConfigured };

@@ -6,9 +6,19 @@
  * It never inserts demo reports, leads, or usage records.
  */
 
+import 'dotenv/config';
+
 import { PrismaClient } from '@prisma/client';
 
+import { ensureDatabaseUrl } from '../src/lib/databaseUrl.js';
 import { CATALOGUE, PRICING_DATE_CHECKED, PROVIDER_SOURCE_URLS } from './catalogue.js';
+
+if (!ensureDatabaseUrl(process.env)) {
+  console.error(
+    'Database connection is not configured. Set DATABASE_URL or DB_HOST/DB_USER/DB_NAME in server/.env.',
+  );
+  process.exit(1);
+}
 
 const prisma = new PrismaClient();
 

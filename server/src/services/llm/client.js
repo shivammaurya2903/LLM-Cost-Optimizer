@@ -9,6 +9,20 @@ export const REQUEST_TIMEOUT_MS = 20_000;
 export const OVERALL_DEADLINE_MS = 25_000;
 /** All OpenAI-compatible providers are recorded under this provider family. */
 export const LLM_PROVIDER = 'openai';
+/** Hard cap on generated tokens per attempt, bounding provider spend. */
+export const MAX_RESPONSE_TOKENS = 2_000;
+
+/**
+ * @param {{inputTokens?: number, outputTokens?: number}} left
+ * @param {{inputTokens?: number, outputTokens?: number}} right
+ * @returns {{inputTokens: number, outputTokens: number}}
+ */
+function sumUsage(left, right) {
+  return {
+    inputTokens: (left?.inputTokens ?? 0) + (right?.inputTokens ?? 0),
+    outputTokens: (left?.outputTokens ?? 0) + (right?.outputTokens ?? 0),
+  };
+}
 
 /** The provider call could not start because no API key is configured. */
 export class LlmNotConfiguredError extends Error {
@@ -256,6 +270,7 @@ export function createLlmClient({
           body: JSON.stringify({
             model,
             temperature: 0,
+            max_tokens: MAX_RESPONSE_TOKENS,
             response_format: { type: 'json_object' },
             messages,
           }),
@@ -299,10 +314,20 @@ export function createLlmClient({
    * Extracts a validated intake draft from a plain-English description.
    * One repair attempt is made when the first answer is unparseable or
    * schema-invalid (ADR-011); no repair is attempted after a timeout.
+   *
+   * Usage is reported per provider attempt through `onUsage`, so every paid
+   * call is accounted even when the first attempt needs a repair or fails.
+   * `beforeRepair` runs after the first attempt is recorded and before the
+   * second paid call, allowing the caller to re-check the budget.
+   *
    * @param {string} description
+   * @param {{
+   *   onUsage?: (usage: {inputTokens:number, outputTokens:number}) => Promise<void>|void,
+   *   beforeRepair?: () => Promise<void>|void,
+   * }} [hooks]
    * @returns {Promise<{ draft: import('zod').infer<typeof intakeDraftSchema>, usage: { inputTokens: number, outputTokens: number } }>}
    */
-  async function extractDraft(description) {
+  async function extractDraft(description, hooks = {}) {
     if (!isConfigured()) throw new LlmNotConfiguredError();
 
     const deadlineAt = now() + overallDeadlineMs;
@@ -314,9 +339,11 @@ export function createLlmClient({
 
     const firstTimeout = Math.min(requestTimeoutMs, Math.max(1, deadlineAt - now()));
     const first = await postChat(messages, firstTimeout);
+    if (hooks.onUsage) await hooks.onUsage(first.usage);
+    let totalUsage = sumUsage(first.usage, {});
     const firstParsed = parseDraft(first.content);
     if (firstParsed.draft) {
-      return { draft: firstParsed.draft, usage: first.usage };
+      return { draft: firstParsed.draft, usage: totalUsage };
     }
 
     const remaining = deadlineAt - now();
@@ -326,6 +353,8 @@ export function createLlmClient({
         firstParsed.issues,
       );
     }
+
+    if (hooks.beforeRepair) await hooks.beforeRepair();
 
     /** @type {Array<{ role: 'system'|'user'|'assistant', content: string }>} */
     const repairMessages = [...messages];
@@ -338,9 +367,11 @@ export function createLlmClient({
       repairMessages,
       Math.min(requestTimeoutMs, Math.max(1, deadlineAt - now())),
     );
+    if (hooks.onUsage) await hooks.onUsage(repair.usage);
+    totalUsage = sumUsage(totalUsage, repair.usage);
     const repairedParsed = parseDraft(repair.content);
     if (repairedParsed.draft) {
-      return { draft: repairedParsed.draft, usage: repair.usage };
+      return { draft: repairedParsed.draft, usage: totalUsage };
     }
 
     throw new LlmInvalidResponseError(

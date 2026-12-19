@@ -102,16 +102,39 @@ describe('LLM budget service', () => {
     );
   });
 
-  it('logs a failed insert instead of failing the caller', async () => {
+  it('fails closed and logs when the usage insert fails', async () => {
     const { service, repository } = setup({ recordFails: true });
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await expect(
       service.recordUsage({ provider: 'openai', model: 'gpt-4o-mini', inputTokens: 10, outputTokens: 5 }),
-    ).resolves.toEqual({ usageDate: new Date(DAY_START), estimatedCostUsd: 0.000005 });
+    ).rejects.toBeInstanceOf(BudgetCheckFailedError);
 
     expect(repository.recordUsage).toHaveBeenCalledTimes(1);
     expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  it('serializes budget-sensitive tasks in one process', async () => {
+    const { service } = setup();
+    const order = [];
+    /** @type {() => void} */
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    const first = service.withBudgetLock(async () => {
+      order.push('first-start');
+      await gate;
+      order.push('first-end');
+    });
+    const second = service.withBudgetLock(async () => {
+      order.push('second');
+    });
+
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first-start', 'first-end', 'second']);
   });
 
   it('fails closed when the configured cap is not usable', async () => {

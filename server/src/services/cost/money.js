@@ -15,6 +15,28 @@ export const NANO_PER_USD = 1e9;
 export const NANO_PER_MICRO_USD = 1e3;
 
 /**
+ * Hard safety ceilings for the double-based nano-USD pipeline.
+ *
+ * Every intermediate value must stay a safe integer. The ceilings are far above
+ * real workloads but far below the point where IEEE-754 doubles lose precision:
+ * - 200B tokens/month per line keeps `tokens × max price` below 2^53 nUSD.
+ * - $1M/month per report keeps aggregated totals and their sum exactly
+ *   representable, and fits the widened DECIMAL(18,6) columns.
+ */
+export const MAX_SAFE_NANO = Number.MAX_SAFE_INTEGER;
+export const MAX_MONTHLY_TOKENS_PER_LINE = 200_000_000_000;
+export const MAX_REPORT_MONTHLY_USD = 1_000_000;
+
+/**
+ * True when a nano-USD value is a non-negative safe integer.
+ * @param {number} value
+ * @returns {boolean}
+ */
+export function isSafeNano(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
  * Coerce a value to a finite number without ever returning NaN/Infinity.
  * Numeric strings (for example database DECIMAL values serialised as strings)
  * and objects exposing a numeric `valueOf` are accepted.

@@ -1,24 +1,11 @@
 ﻿import "dotenv/config";
 import { z } from "zod";
 
-function buildDatabaseUrlFromParts() {
-  const host = process.env.DB_HOST;
-  const user = process.env.DB_USER;
-  const password = process.env.DB_PASSWORD;
-  const name = process.env.DB_NAME;
-  const port = process.env.DB_PORT || "3306";
-  if (!host || !user || !name) return undefined;
-  const u = encodeURIComponent(user);
-  const p = encodeURIComponent(password ?? "");
-  const n = encodeURIComponent(name);
-  return `mysql://${u}:${p}@${host}:${port}/${n}`;
-}
+import { ensureDatabaseUrl } from "../lib/databaseUrl.js";
+
+ensureDatabaseUrl(process.env);
 
 const raw = { ...process.env };
-if (!raw.DATABASE_URL) {
-  const built = buildDatabaseUrlFromParts();
-  if (built) raw.DATABASE_URL = built;
-}
 // allow PORT from DB_PORT-style setups? no. but handle duplicate PORT in .env by taking last via dotenv; keep as is.
 
 const envSchema = z.object({

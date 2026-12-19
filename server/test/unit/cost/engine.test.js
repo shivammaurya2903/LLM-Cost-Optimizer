@@ -458,6 +458,56 @@ describe('cost engine — aggregation and contract', () => {
     expect(badTask.code).toBe('INVALID_LINE');
     expect(badTask.details.field).toBe('taskType');
   });
+
+  it('rejects a line above the safe monthly token ceiling instead of losing precision', () => {
+    const huge = captureError(() =>
+      analyzeLine(
+        line({
+          requestsPerMonth: 1_000_000,
+          inputTokensPerRequest: 200_000,
+          outputTokensPerRequest: 100_000,
+        }),
+        MODELS,
+      ),
+    );
+
+    expect(huge).toBeInstanceOf(CostEngineError);
+    expect(huge.code).toBe('INVALID_LINE');
+    expect(huge.details.field).toBe('requestsPerMonth');
+    expect(huge.message).toMatch(/safe pricing ceiling/i);
+  });
+
+  it('rejects a report above the $1,000,000 monthly reporting ceiling', () => {
+    // 200B monthly tokens on the $8/$40 flagship: baseline ≈ $4.8M/month, which
+    // is representable per line but above the documented report ceiling.
+    const aboveCap = captureError(() =>
+      analyzeWorkloads(
+        [
+          line({
+            requestsPerMonth: 100_000,
+            inputTokensPerRequest: 1_000_000,
+            outputTokensPerRequest: 1_000_000,
+          }),
+        ],
+        MODELS,
+      ),
+    );
+
+    expect(aboveCap).toBeInstanceOf(CostEngineError);
+    expect(aboveCap.code).toBe('COST_RANGE');
+    expect(aboveCap.details.field).toBe('workloadLines');
+    expect(aboveCap.message).toMatch(/1,000,000/);
+  });
+
+  it('labels long-context requests that exceed the modelled input tier', () => {
+    const report = analyzeWorkloads(
+      [line({ inputTokensPerRequest: 150_000, outputTokensPerRequest: 500 })],
+      MODELS,
+    );
+
+    expect(report.lines[0].assumptions.some((item) => /Long-context/.test(item))).toBe(true);
+    expect(report.assumptions.some((item) => /long-context/i.test(item))).toBe(true);
+  });
 });
 
 describe('cost engine — thresholds and options', () => {

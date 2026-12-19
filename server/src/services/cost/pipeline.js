@@ -25,7 +25,7 @@ import {
   latestDateChecked,
 } from './catalogue.js';
 import { CostEngineError } from './errors.js';
-import { percentOfNano, toFiniteNumber, tokenCostNano } from './money.js';
+import { percentOfNano, toFiniteNumber, tokenCostNano, MAX_MONTHLY_TOKENS_PER_LINE } from './money.js';
 import { ROUTING_ASSUMPTION_NOTE, routingSharePercent } from './routingMatrix.js';
 
 export { CostEngineError };
@@ -297,6 +297,22 @@ function formatFractionPercent(fraction) {
 export function analyzeLine(line, models, index = 0) {
   assertLine(line, index);
 
+  const monthlyTokenVolume =
+    line.requestsPerMonth * (line.inputTokensPerRequest + line.outputTokensPerRequest);
+  if (
+    !Number.isFinite(monthlyTokenVolume) ||
+    monthlyTokenVolume > MAX_MONTHLY_TOKENS_PER_LINE
+  ) {
+    throw invalidLine(
+      index,
+      'requestsPerMonth',
+      `monthly token volume exceeds the safe pricing ceiling of ` +
+        `${MAX_MONTHLY_TOKENS_PER_LINE.toLocaleString('en-US')} tokens per line. ` +
+        'Split this workload into smaller lines.',
+      line.requestsPerMonth,
+    );
+  }
+
   const selected = findModel(models, line.provider, line.modelId);
   if (!selected) {
     throw new CostEngineError(
@@ -558,6 +574,13 @@ export function analyzeLine(line, models, index = 0) {
     `Prices come from the active catalogue snapshot checked ` +
       `${pricingCheckedAt || 'undated'}; savings are estimates, not quotes.`,
   ];
+
+  if (line.inputTokensPerRequest > 100_000) {
+    assumptions.push(
+      'Long-context pricing tiers above 100,000 input tokens per request are not modelled; ' +
+        'verify the provider rate before relying on this estimate.',
+    );
+  }
 
   return {
     provider: selected.provider,

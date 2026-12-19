@@ -70,8 +70,19 @@ export async function createReport(input) {
   const usedKeys = new Set(
     input.workloadLines.map((line) => `${line.provider}:${line.modelId}`),
   );
-  const usedModels = catalogue.filter((model) => usedKeys.has(`${model.provider}:${model.modelId}`));
-  const pricingSnapshot = buildPricingSnapshot(usedModels, computation.pricingCheckedAt);
+  // Store the full catalogue because routing/downgrade price models that were
+  // not named in the input; a used-only snapshot cannot reproduce the levers.
+  const catalogueCheckedAt =
+    catalogue
+      .map((model) => model.dateChecked)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? computation.pricingCheckedAt;
+  const pricingSnapshot = buildPricingSnapshot(
+    catalogue,
+    catalogueCheckedAt,
+    Array.from(usedKeys),
+  );
 
   /** @type {any} */
   let lastError;

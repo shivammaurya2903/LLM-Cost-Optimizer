@@ -8,6 +8,7 @@
 
 import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared';
 
+import { CostEngineError } from './errors.js';
 import { nanoToUsd } from './money.js';
 
 /** @typedef {import('./pipeline.js').LineAnalysis} LineAnalysis */
@@ -43,6 +44,29 @@ export const LEVER_LABELS = Object.freeze({
  */
 
 /**
+ * Add two nano-USD values while proving the result is still an exactly
+ * representable safe integer. A workload outside the supported range fails with
+ * COST_RANGE instead of returning silently rounded money.
+ *
+ * @param {number} total
+ * @param {number} value
+ * @param {string} label
+ * @returns {number}
+ */
+function addChecked(total, value, label) {
+  const next = total + value;
+  if (!Number.isSafeInteger(next)) {
+    throw new CostEngineError(
+      'COST_RANGE',
+      `The report exceeds the supported numeric range while aggregating ${label}. ` +
+        'Split the workload into smaller analyses.',
+      { field: 'workloadLines' },
+    );
+  }
+  return next;
+}
+
+/**
  * Sum baseline, optimized and lever contributions across lines. The caller can
  * rely on `savingsNano === sum(leversNano)` because both sides derive from the
  * same per-line integer differences.
@@ -57,13 +81,13 @@ export function aggregateLineResults(lineResults) {
   let optimizedNano = 0;
 
   for (const result of lineResults) {
-    baselineNano += result.baselineCostNano;
-    optimizedNano += result.optimizedCostNano;
-    leversNano.routing += result.levers.routingNano;
-    leversNano.downgrade += result.levers.downgradeNano;
-    leversNano.caching += result.levers.cachingNano;
-    leversNano.batch += result.levers.batchNano;
-    leversNano.meterline += result.levers.meterlineNano;
+    baselineNano = addChecked(baselineNano, result.baselineCostNano, 'the baseline');
+    optimizedNano = addChecked(optimizedNano, result.optimizedCostNano, 'the optimized total');
+    leversNano.routing = addChecked(leversNano.routing, result.levers.routingNano, 'routing');
+    leversNano.downgrade = addChecked(leversNano.downgrade, result.levers.downgradeNano, 'downgrade');
+    leversNano.caching = addChecked(leversNano.caching, result.levers.cachingNano, 'caching');
+    leversNano.batch = addChecked(leversNano.batch, result.levers.batchNano, 'batch');
+    leversNano.meterline = addChecked(leversNano.meterline, result.levers.meterlineNano, 'Meterline');
   }
 
   return {
@@ -376,6 +400,16 @@ export function buildAssumptions(lineResults, pricingCheckedAt) {
     uniqueAssumptions.add(
       'Batch savings assume the documented batch discount applies to both input and output ' +
         'tokens, and batch traffic receives no cache discount.',
+    );
+  }
+  if (
+    lineResults.some((result) =>
+      result.assumptions.some((assumption) => assumption.startsWith('Long-context')),
+    )
+  ) {
+    uniqueAssumptions.add(
+      'One or more lines exceed 100,000 input tokens per request; documented long-context ' +
+        'pricing tiers are not modelled.',
     );
   }
 

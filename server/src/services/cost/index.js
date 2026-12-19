@@ -9,6 +9,7 @@
 import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared';
 
 import { CostEngineError } from './errors.js';
+import { MAX_REPORT_MONTHLY_USD } from './money.js';
 import { analyzeLine } from './pipeline.js';
 import { buildRecommendation } from './recommend.js';
 
@@ -91,6 +92,19 @@ export function analyzeWorkloads(workloadLines, models) {
 
   const lineResults = workloadLines.map((line, index) => analyzeLine(line, models, index));
   const recommendation = buildRecommendation(lineResults);
+
+  if (
+    recommendation.baselineMonthlyCost > MAX_REPORT_MONTHLY_USD ||
+    recommendation.optimizedMonthlyCost > MAX_REPORT_MONTHLY_USD
+  ) {
+    throw new CostEngineError(
+      'COST_RANGE',
+      `The estimated monthly spend exceeds TokenPilot's ` +
+        `$${MAX_REPORT_MONTHLY_USD.toLocaleString('en-US')} reporting ceiling. ` +
+        'Split the workload into smaller analyses.',
+      { field: 'workloadLines' },
+    );
+  }
 
   return {
     currency: 'USD',

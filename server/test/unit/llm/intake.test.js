@@ -23,13 +23,17 @@ const DRAFT = {
 function setup({ configured = true, usage = { inputTokens: 120, outputTokens: 45 } } = {}) {
   const client = {
     isConfigured: vi.fn(() => configured),
-    extractDraft: vi.fn(async () => ({ draft: DRAFT, usage })),
+    extractDraft: vi.fn(async (_description, hooks = {}) => {
+      if (hooks.onUsage) await hooks.onUsage(usage);
+      return { draft: DRAFT, usage };
+    }),
     provider: 'openai',
     model: 'gpt-4o-mini',
   };
   const budget = {
     assertBudgetAvailable: vi.fn(async () => ({ spentUsd: 0, dailyBudgetUsd: 5 })),
     recordUsage: vi.fn(async () => ({})),
+    withBudgetLock: vi.fn((task) => task()),
   };
   const service = createIntakeService({ client, budget });
   return { service, client, budget };
@@ -73,8 +77,9 @@ describe('LLM intake orchestrator', () => {
     const draft = await service.extractWorkload('We send 10,000 requests per month.');
 
     expect(draft).toEqual(DRAFT);
-    expect(client.extractDraft).toHaveBeenCalledWith('We send 10,000 requests per month.');
+    expect(client.extractDraft.mock.calls[0][0]).toBe('We send 10,000 requests per month.');
     expect(budget.assertBudgetAvailable).toHaveBeenCalledTimes(1);
+    expect(budget.withBudgetLock).toHaveBeenCalledTimes(1);
     expect(budget.recordUsage).toHaveBeenCalledWith({
       provider: 'openai',
       model: 'gpt-4o-mini',
