@@ -4,6 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Ensure build tooling (Vite/Tailwind, devDependencies) installs even if the
+  # build environment sets NODE_ENV=production.
+  NPM_FLAGS = "--include=dev"
   # Production API origin (public URL, not a secret). Also set VITE_API_URL in
   # Netlify site environment variables so dashboard settings stay authoritative.
   VITE_API_URL = "https://llm-cost-optimizer-huig.onrender.com"

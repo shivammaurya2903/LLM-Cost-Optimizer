@@ -5,7 +5,7 @@
   "description": "TokenPilot — LLM API cost optimizer: analyze workloads, quantify savings, share privacy-safe reports.",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=20.19 <23"
   },
   "workspaces": [
     "shared",

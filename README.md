@@ -100,35 +100,45 @@ CREATE DATABASE tokenpilot_test OWNER tokenpilot ENCODING 'UTF8' TEMPLATE templa
 1. Create a **Render PostgreSQL** instance (same region as the web service) and copy its
    **Internal Database URL** (`postgresql://...`) into the web service's `DATABASE_URL`.
 2. Create a Render **Web Service** from this repository:
-   - Runtime: Node (Node 22+), root directory: repository root.
+   - Runtime: Node 22 (`NODE_VERSION=22`; `.nvmrc` is `22` at repo root and `server/`).
+     **Root Directory: blank / repository root** (not `server`, because this is an npm-workspaces
+     monorepo whose root lockfile, scripts and `@tokenpilot/shared` link live at the root).
    - **Build Command:**
      ```bash
-     npm ci && npm run db:generate && npm run db:deploy && npm run db:seed
+     npm ci --include=dev && npm run db:generate && npm run db:deploy && npm run db:seed
      ```
+     (`--include=dev` is needed because `NODE_ENV=production` makes `npm ci` omit devDependencies,
+     which include the Prisma CLI.)
    - **Start Command:**
      ```bash
      npm run start -w server
      ```
-   - Health check path: `/api/health/ready` (liveness: `/api/health`).
-   - Environment: `NODE_ENV=production`, `DATABASE_URL`, `CORS_ORIGIN`
+   - Health check path: `/health` (DB-free liveness; `/api/health` is an alias; readiness is
+     `/api/health/ready`).
+   - Environment: `NODE_ENV=production`, `NODE_VERSION=22`, `DATABASE_URL`, `CORS_ORIGIN`
      (`https://tokenpilot1.netlify.app`; comma-separated supported, `FRONTEND_URL`/legacy
      `CLIENT_ORIGINS` also accepted), `PUBLIC_API_URL=https://llm-cost-optimizer-huig.onrender.com`,
      `PUBLIC_APP_URL=https://tokenpilot1.netlify.app`, LLM intake vars
      (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, matching
      `LLM_INPUT_USD_PER_1M`/`LLM_OUTPUT_USD_PER_1M`, `LLM_DAILY_BUDGET_USD<=5`), and optional
-     Resend/admin vars. Render sets `RENDER=true`, so the runtime app enables TLS via
-     `sslmode=require`; Prisma CLI migrations use `DATABASE_URL` directly (append `?sslmode=require`
-     to the Render connection URL if needed). Keep the service at one instance while rate limits and
-     the budget lock are in-memory.
+     Resend/admin vars. TLS: localhost and Render internal short-host URLs (`dpg-...-a`) connect
+     without forced TLS; external `*.render.com` hosts or explicit `?sslmode=require` enable TLS.
+     Certificate verification stays on by default; set `PGSSL_REJECT_UNAUTHORIZED=false` only if
+     Render's managed/self-signed certificate is not in Node's trust store (or supply a trusted CA
+     via `NODE_EXTRA_CA_CERTS`). Prisma CLI migrations read `DATABASE_URL` directly; prefer Render's
+     Internal Database URL, or append `?sslmode=require` for an External URL. Keep the service at
+     one instance while rate limits and the budget lock are in-memory.
+   - The server binds `HOST` (default `0.0.0.0`) on Render's injected `PORT` (default 5000).
    - CORS allows the Netlify production origin plus any `http://localhost:*` dev origin; standard
      methods (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) and `Content-Type`/`Authorization` headers
      are allowed. The API uses no cookies/sessions, so CORS `credentials` remains disabled.
    - The migrations are additive and the seed is idempotent (17 catalogue rows); re-running the
      Build Command on later deploys is safe. If you prefer migrations separate from every build,
      run `npm run db:deploy && npm run db:seed` once in the Render shell and keep
-     `npm ci && npm run db:generate` in Build Command.
-3. Deploy the SPA on **Netlify** (root `netlify.toml` provided: build `npm run build -w client`,
-   publish `client/dist`, SPA fallback redirect):
+     `npm ci --include=dev && npm run db:generate` in Build Command.
+3. Deploy the SPA on **Netlify** (**Base Directory blank / repository root**; do not set `client`.
+   Root `netlify.toml` sets build `npm run build -w client`, publish `client/dist`,
+   `NODE_VERSION=22`, `NPM_FLAGS=--include=dev`, `VITE_API_URL` and an SPA fallback redirect):
    - Netlify environment variable: `VITE_API_URL=https://llm-cost-optimizer-huig.onrender.com`
      (preferred; legacy `VITE_API_BASE_URL` also works; dev-only fallback is `http://localhost:5000`).
    - Ensure Render has `CORS_ORIGIN`/`FRONTEND_URL` containing `https://tokenpilot1.netlify.app`.
@@ -155,8 +165,8 @@ npm run build      # production client build
 ```
 
 Latest executed run (2026-12-20, after the PostgreSQL migration and production CORS/API URL fixes):
-standard `npm test` → **277 passed, 5 DB-gated skipped** (shared 24, server 221, client 32);
-dedicated PostgreSQL integration run against `tokenpilot_test` → **5 passed** (all 282 tests verified
+standard `npm test` → **278 passed, 5 DB-gated skipped** (shared 24, server 222, client 32);
+dedicated PostgreSQL integration run against `tokenpilot_test` → **5 passed** (all 283 tests verified
 when the test DB env is supplied); lint and type-check clean; build succeeds (main JS 462.10 kB /
 gzip 147.33 kB with `VITE_API_URL` set; no >500 kB chunk warning and no localhost API URL in the
 production bundle). PostgreSQL migrations (3) + seed (17 entries) were verified against a temporary

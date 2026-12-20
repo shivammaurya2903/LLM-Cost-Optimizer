@@ -3,8 +3,12 @@ import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 
-const server = app.listen(env.PORT, () => {
-  logger.info('server_started', { port: env.PORT, environment: env.NODE_ENV });
+const server = app.listen(env.PORT, env.HOST, () => {
+  logger.info('server_started', {
+    host: env.HOST,
+    port: env.PORT,
+    environment: env.NODE_ENV,
+  });
 });
 
 /**

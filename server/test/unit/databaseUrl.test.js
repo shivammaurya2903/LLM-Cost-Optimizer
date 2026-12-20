@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   assertPostgresUrl,
   isPostgresUrl,
-  shouldUseDatabaseSsl,
+  shouldEnablePgSsl,
+  shouldRejectUnauthorized,
   toPgPoolConfig,
-  withProductionSsl,
 } from '../../src/lib/databaseUrl.js';
 
 describe('PostgreSQL database URL helpers', () => {
@@ -20,41 +20,69 @@ describe('PostgreSQL database URL helpers', () => {
     );
   });
 
-  it('adds sslmode=require for production/Render URLs without overriding stronger modes', () => {
-    const base = 'postgresql://user:pass@db.example.com:5432/tokenpilot';
-    expect(withProductionSsl(base, { requireSsl: false })).toBe(base);
-    expect(withProductionSsl(base, { requireSsl: true })).toBe(`${base}?sslmode=require`);
-    expect(withProductionSsl(`${base}?sslmode=disable`, { requireSsl: true })).toBe(
-      `${base}?sslmode=require`,
-    );
-    expect(withProductionSsl(`${base}?sslmode=verify-full`, { requireSsl: true })).toBe(
-      `${base}?sslmode=verify-full`,
-    );
-  });
-
-  it('configures pg TLS via sslmode in production while keeping local development non-TLS', () => {
-    const local = toPgPoolConfig('postgresql://user:pass@localhost:5432/tokenpilot');
-    expect(local.connectionString).toBe('postgresql://user:pass@localhost:5432/tokenpilot');
-
-    const prod = toPgPoolConfig('postgresql://user:pass@render.example.com/db', {
+  it('keeps local dev and Render internal URLs non-TLS when no SSL parameter is supplied', () => {
+    const local = toPgPoolConfig('postgresql://user:pass@localhost:5432/tokenpilot', {
       production: true,
     });
-    expect(prod.connectionString).toBe(
-      'postgresql://user:pass@render.example.com/db?sslmode=require',
-    );
+    expect(local.connectionString).toBe('postgresql://user:pass@localhost:5432/tokenpilot');
+    expect(local.ssl).toBeUndefined();
 
-    const prodWithExistingMode = toPgPoolConfig(
-      'postgresql://user:pass@render.example.com/db?sslmode=verify-full',
-      { production: true },
-    );
-    expect(prodWithExistingMode.connectionString).toContain('sslmode=verify-full');
-    expect(prodWithExistingMode.connectionString).not.toContain('sslmode=require');
+    const internal = toPgPoolConfig('postgresql://user:pass@dpg-abc123-a/tokenpilot', {
+      production: true,
+    });
+    expect(internal.connectionString).toBe('postgresql://user:pass@dpg-abc123-a/tokenpilot');
+    expect(internal.ssl).toBeUndefined();
   });
 
-  it('detects production or Render environments for SSL', () => {
-    expect(shouldUseDatabaseSsl({ NODE_ENV: 'production' })).toBe(true);
-    expect(shouldUseDatabaseSsl({ NODE_ENV: 'development', RENDER: 'true' })).toBe(true);
-    expect(shouldUseDatabaseSsl({ NODE_ENV: 'development' })).toBe(false);
-    expect(shouldUseDatabaseSsl({ NODE_ENV: 'test' })).toBe(false);
+  it('enables TLS for Render external hosts and explicit SSL parameters', () => {
+    const external = toPgPoolConfig(
+      'postgresql://user:pass@dpg-abc123-a.oregon-postgres.render.com/tokenpilot',
+      { production: true },
+    );
+    expect(external.connectionString).toBe(
+      'postgresql://user:pass@dpg-abc123-a.oregon-postgres.render.com/tokenpilot',
+    );
+    expect(external.ssl).toEqual({ rejectUnauthorized: true });
+
+    const explicitRequire = toPgPoolConfig(
+      'postgresql://user:pass@dpg-abc123-a/tokenpilot?sslmode=require',
+      { production: true },
+    );
+    expect(explicitRequire.connectionString).toBe(
+      'postgresql://user:pass@dpg-abc123-a/tokenpilot',
+    );
+    expect(explicitRequire.ssl).toEqual({ rejectUnauthorized: true });
+
+    const explicitDisable = toPgPoolConfig(
+      'postgresql://user:pass@dpg-abc123-a.oregon-postgres.render.com/tokenpilot?sslmode=disable',
+      { production: true },
+    );
+    expect(explicitDisable.ssl).toBeUndefined();
+  });
+
+  it('supports an explicit Render self-signed certificate opt-out', () => {
+    expect(shouldRejectUnauthorized({})).toBe(true);
+    expect(shouldRejectUnauthorized({ PGSSL_REJECT_UNAUTHORIZED: 'false' })).toBe(Boolean(0));
+    expect(shouldRejectUnauthorized({ PGSSL_REJECT_UNAUTHORIZED: 'true' })).toBe(true);
+
+    const renderExternal = toPgPoolConfig(
+      'postgresql://user:pass@dpg-abc123-a.oregon-postgres.render.com/tokenpilot',
+      { production: true, environment: { PGSSL_REJECT_UNAUTHORIZED: 'false' } },
+    );
+    expect(renderExternal.ssl).toEqual({ rejectUnauthorized: Boolean(0) });
+  });
+
+  it('uses URL parameters to decide SSL mode in development too', () => {
+    const sslUrl = new URL('postgresql://user:pass@localhost:5432/db?sslmode=require');
+    expect(shouldEnablePgSsl(sslUrl, { production: false })).toBe(true);
+
+    const localUrl = new URL('postgresql://user:pass@localhost:5432/db');
+    expect(shouldEnablePgSsl(localUrl, { production: true })).toBe(false);
+
+    const externalUrl = new URL(
+      'postgresql://user:pass@dpg-abc123-a.oregon-postgres.render.com/db',
+    );
+    expect(shouldEnablePgSsl(externalUrl, { production: true })).toBe(true);
+    expect(shouldEnablePgSsl(externalUrl, { production: false })).toBe(false);
   });
 });

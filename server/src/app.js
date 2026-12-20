@@ -47,6 +47,9 @@ app.use(cors(corsOptions));
 app.use(globalLimiter);
 app.use(express.json({ limit: '100kb' }));
 
+// Lightweight liveness endpoints: never touch the database so Render health
+// checks pass even while PostgreSQL is cold/restarting.
+app.get('/health', health);
 app.get('/api/health', health);
 app.get('/api/health/ready', readiness);
 app.get('/api/v1/health', health);

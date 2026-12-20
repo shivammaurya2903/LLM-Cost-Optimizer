@@ -13,7 +13,6 @@ import { PrismaClient } from '@prisma/client';
 
 import {
   assertPostgresUrl,
-  shouldUseDatabaseSsl,
   toPgPoolConfig,
 } from '../src/lib/databaseUrl.js';
 import { CATALOGUE, PRICING_DATE_CHECKED, PROVIDER_SOURCE_URLS } from './catalogue.js';
@@ -30,9 +29,8 @@ try {
   process.exit(1);
 }
 
-const adapter = new PrismaPg(
-  toPgPoolConfig(databaseUrl, { production: shouldUseDatabaseSsl(process.env) }),
-);
+const production = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+const adapter = new PrismaPg(toPgPoolConfig(databaseUrl, { production }));
 const prisma = new PrismaClient({ adapter });
 
 /** @returns {Date} midnight UTC for the pricing snapshot date */

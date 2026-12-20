@@ -12,6 +12,11 @@ describe('API shell', () => {
     expect(res.body.service).toBe('tokenpilot-api');
     expect(typeof res.body.uptimeSeconds).toBe('number');
     expect(res.headers['x-request-id']).toBeTruthy();
+
+    // Render health-check alias; must also stay DB-free and return 200.
+    const alias = await request(app).get('/health');
+    expect(alias.status).toBe(200);
+    expect(alias.body.status).toBe('ok');
   });
 
   it('returns the shared 404 error envelope for unknown routes', async () => {

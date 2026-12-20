@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import { z } from 'zod';
 
 import {
@@ -7,6 +7,10 @@ import {
   parseCorsOrigins,
 } from '../lib/corsOrigins.js';
 import { isPostgresUrl } from '../lib/databaseUrl.js';
+
+// Render injects production env vars into process.env before the build/start.
+// override:false guarantees a bundled .env can never overwrite them.
+dotenv.config({ override: false, quiet: true });
 
 const postgresUrlSchema = z
   .string()
@@ -44,6 +48,11 @@ const originListSchema = z
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
+  // Bind all interfaces by default so Render/containers can route to the app.
+  HOST: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().min(1).default('0.0.0.0'),
+  ),
   DATABASE_URL: postgresUrlSchema,
   TEST_DATABASE_URL: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
