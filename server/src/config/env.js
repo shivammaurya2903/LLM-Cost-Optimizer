@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+import {
+  DEFAULT_CORS_ORIGINS,
+  isHttpOrigin,
+  parseCorsOrigins,
+} from '../lib/corsOrigins.js';
 import { isPostgresUrl } from '../lib/databaseUrl.js';
 
 const postgresUrlSchema = z
@@ -8,6 +13,33 @@ const postgresUrlSchema = z
   .trim()
   .min(1, 'must be a PostgreSQL connection URL (see server/.env.example)')
   .refine(isPostgresUrl, 'must use the postgresql:// or postgres:// scheme');
+
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) => {
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    'must be an http:// or https:// URL',
+  );
+
+const originListSchema = z
+  .string()
+  .optional()
+  .refine(
+    (value) =>
+      value === undefined ||
+      value
+        .split(',')
+        .every((part) => part.trim() === '' || isHttpOrigin(part)),
+    'must be a comma-separated list of http:// or https:// origins',
+  );
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -17,7 +49,19 @@ const envSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     postgresUrlSchema.optional(),
   ),
-  CLIENT_ORIGINS: z.string().default('http://localhost:5173'),
+  // CORS allowlists. CORS_ORIGIN is preferred; FRONTEND_URL and legacy
+  // CLIENT_ORIGINS are also accepted. Values are comma-separated origins;
+  // trailing slashes/paths are normalized. Local http://localhost:* is allowed.
+  CORS_ORIGIN: originListSchema,
+  CORS_ORIGINS: originListSchema,
+  FRONTEND_URL: z
+    .string()
+    .optional()
+    .refine(
+      (value) => value === undefined || value.trim() === '' || isHttpOrigin(value),
+      'must be an http:// or https:// origin',
+    ),
+  CLIENT_ORIGINS: originListSchema,
   LLM_BASE_URL: z.url().default('https://api.openai.com/v1'),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default('gpt-4o-mini'),
@@ -38,8 +82,8 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('TokenPilot <onboarding@resend.dev>'),
   LEAD_NOTIFICATION_TO: z.string().optional(),
-  PUBLIC_API_URL: z.url().default('http://localhost:5000'),
-  PUBLIC_APP_URL: z.url().default('http://localhost:5173'),
+  PUBLIC_API_URL: httpUrlSchema.optional(),
+  PUBLIC_APP_URL: httpUrlSchema.optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -50,15 +94,59 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const isProduction = parsed.data.NODE_ENV === 'production' || process.env.RENDER === 'true';
+const isTest = parsed.data.NODE_ENV === 'test';
+
+// Configured origins are additive; the deployed Netlify frontend is always
+// allowed by default and http://localhost:* is handled by isOriginAllowed().
+const corsOrigins = parseCorsOrigins(
+  [
+    parsed.data.CORS_ORIGIN,
+    parsed.data.CORS_ORIGINS,
+    parsed.data.FRONTEND_URL,
+    parsed.data.CLIENT_ORIGINS,
+  ],
+  { defaults: DEFAULT_CORS_ORIGINS },
+);
+
+// Never fall back to localhost in production. These defaults keep OG metadata,
+// server-rendered links and emails pointing at the real Render/Netlify origins
+// even if the optional PUBLIC_* variables are omitted (or still say localhost).
+function isLocalhostUrl(value) {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase();
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    );
+  } catch {
+    return false;
+  }
+}
+
+const productionPublicApiUrl = 'https://llm-cost-optimizer-huig.onrender.com';
+const productionPublicAppUrl = 'https://tokenpilot1.netlify.app';
+let publicApiUrl = (
+  parsed.data.PUBLIC_API_URL || (isProduction ? productionPublicApiUrl : 'http://localhost:5000')
+).replace(/\/+$/, '');
+let publicAppUrl = (
+  parsed.data.PUBLIC_APP_URL || (isProduction ? productionPublicAppUrl : 'http://localhost:5173')
+).replace(/\/+$/, '');
+if (isProduction && isLocalhostUrl(publicApiUrl)) publicApiUrl = productionPublicApiUrl;
+if (isProduction && isLocalhostUrl(publicAppUrl)) publicAppUrl = productionPublicAppUrl;
+
 /**
  * Validated, immutable server configuration.
  * Secrets are read here only; they are never imported by client code.
  */
 export const env = Object.freeze({
   ...parsed.data,
-  clientOrigins: parsed.data.CLIENT_ORIGINS.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-  isProduction: parsed.data.NODE_ENV === 'production',
-  isTest: parsed.data.NODE_ENV === 'test',
+  PUBLIC_API_URL: publicApiUrl,
+  PUBLIC_APP_URL: publicAppUrl,
+  clientOrigins: corsOrigins,
+  corsOrigins,
+  isProduction,
+  isTest,
 });

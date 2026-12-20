@@ -22,7 +22,93 @@
  * @property {boolean|null} [supportsStructuredOutput]
  */
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+// Compile-time dev fallback: Vite statically replaces import.meta.env.DEV/MODE,
+// so production bundles do not retain the localhost URL.
+const DEV_API_FALLBACK =
+  import.meta.env.DEV && import.meta.env.MODE === 'development' ? 'http://localhost:5000' : '';
+
+/**
+ * Normalize an API base URL by trimming whitespace and removing trailing
+ * slashes. Empty input stays empty (same-origin relative requests).
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function normalizeApiBaseUrl(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/\/+$/, '');
+}
+
+/**
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isLocalhostBase(value) {
+  try {
+    const hostname = new URL(value).hostname.toLowerCase();
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve the centralized API base URL:
+ *   1. VITE_API_URL (preferred), then legacy VITE_API_BASE_URL.
+ *   2. In Vite development only, fall back to http://localhost:5000.
+ *   3. Otherwise empty string (same-origin relative paths).
+ * Production builds never fall back to localhost, even if a stale env value
+ * still points there.
+ * @param {Record<string, any>} [env]
+ * @param {string} [devFallback]
+ * @returns {string}
+ */
+export function resolveApiBaseUrl(env = import.meta.env, devFallback = DEV_API_FALLBACK) {
+  const production = env?.PROD === true || env?.MODE === 'production';
+  const configured = normalizeApiBaseUrl(env?.VITE_API_URL || env?.VITE_API_BASE_URL || '');
+  if (configured && !(production && isLocalhostBase(configured))) return configured;
+  if (!production && env?.DEV === true && env?.MODE === 'development') return devFallback;
+  return '';
+}
+
+/**
+ * Join a base URL and an API path without creating double slashes.
+ * @param {unknown} base
+ * @param {unknown} path
+ * @returns {string}
+ */
+export function joinApiUrl(base, path) {
+  const normalizedBase = normalizeApiBaseUrl(base);
+  const relativePath = String(path ?? '').replace(/^\/+/, '');
+  if (!relativePath) return normalizedBase;
+  return `${normalizedBase}/${relativePath}`;
+}
+
+export const API_BASE = resolveApiBaseUrl();
+
+if (
+  typeof window !== 'undefined' &&
+  window.location?.protocol === 'https:' &&
+  /^http:\/\//i.test(API_BASE) &&
+  !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(API_BASE)
+) {
+  console.warn(
+    'TokenPilot API_BASE uses http:// on an https page; set VITE_API_URL to the https:// API origin to avoid mixed-content blocking.',
+  );
+}
+
+/**
+ * Build a full API request URL from the configured base and a path.
+ * @param {string} path
+ * @returns {string}
+ */
+export function apiUrl(path) {
+  return joinApiUrl(API_BASE, path);
+}
 
 export class ApiError extends Error {
   /**
@@ -47,7 +133,7 @@ export class ApiError extends Error {
 async function request(path, options = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(apiUrl(path), {
       ...options,
       headers: { 'content-type': 'application/json', ...(options.headers || {}) },
     });

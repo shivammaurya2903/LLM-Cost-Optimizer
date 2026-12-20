@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 
 import { env } from './config/env.js';
+import { isOriginAllowed } from './lib/corsOrigins.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { globalLimiter } from './middleware/rateLimits.js';
 import { requestId } from './middleware/requestId.js';
@@ -26,21 +27,22 @@ app.use(requestId);
 app.use(requestLogger);
 app.use(securityHeaders);
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Same-origin, curl and server-to-server requests have no Origin header.
-      if (!origin || env.clientOrigins.includes(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(null, false);
-    },
-    methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['content-type', 'authorization'],
-    maxAge: 86_400,
-  }),
-);
+// The app has no cookie/session authentication, so cross-origin credentials are
+// intentionally disabled. CORS allows the Netlify frontend (default + env),
+// local dev http://localhost:* origins, and configured comma-separated origins.
+const corsOptions = {
+  origin(origin, callback) {
+    // Same-origin, curl and server-to-server requests have no Origin header.
+    callback(null, isOriginAllowed(origin, env.corsOrigins));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: false,
+  optionsSuccessStatus: 204,
+  maxAge: 86_400,
+};
+
+app.use(cors(corsOptions));
 
 app.use(globalLimiter);
 app.use(express.json({ limit: '100kb' }));

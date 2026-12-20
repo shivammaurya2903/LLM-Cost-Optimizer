@@ -1,0 +1,15 @@
+[build]
+  command = "npm run build -w client"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Production API origin (public URL, not a secret). Also set VITE_API_URL in
+  # Netlify site environment variables so dashboard settings stay authoritative.
+  VITE_API_URL = "https://llm-cost-optimizer-huig.onrender.com"
+
+# SPA fallback so direct visits/reloads on /app/*, /report/:id and /share/:id work.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
