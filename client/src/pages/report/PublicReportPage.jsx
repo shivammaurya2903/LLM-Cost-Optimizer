@@ -23,6 +23,7 @@ import { Skeleton } from '../../components/ui/skeleton.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useReport } from '../../hooks/useReport.js';
 import { formatDate } from '../../lib/format.js';
+import { serverReportUrl } from '../../lib/reportLinks.js';
 
 /** @param {Record<string, any>} report */
 function getOptions(report) {
@@ -76,7 +77,7 @@ export default function PublicReportPage() {
   const { status, report, error, retry } = useReport(publicId);
 
   async function handleCopy() {
-    const url = `${window.location.origin}/share/${publicId}`;
+    const url = serverReportUrl(publicId);
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable.');
       await navigator.clipboard.writeText(url);

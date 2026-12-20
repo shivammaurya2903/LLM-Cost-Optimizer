@@ -3,7 +3,7 @@ import {
   PROVIDERS,
   QUALITY_REQUIREMENTS,
   TASK_TYPES,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { makeId } from '../hooks/useLocalStorage.js';
 

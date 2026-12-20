@@ -125,7 +125,20 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/prices checked Dec 16, 2026/i)).toBeInTheDocument();
     expect(
       /** @type {HTMLInputElement} */ (screen.getByLabelText('Public report URL')).value,
-    ).toContain('/share/abc123def456ghi789jkl0');
+    ).toContain('/r/abc123def456ghi789jkl0');
+    expect(screen.getByRole('link', { name: /interactive report/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/share/abc123def456ghi789jkl0'),
+    );
+  });
+
+  it('does not claim a Meterline discount when the scenario is disabled', async () => {
+    installFetch(makeReport({ meterlineDiscountPercent: 0 }));
+    renderDashboard();
+
+    const totals = await screen.findByRole('region', { name: 'Report totals' });
+    expect(within(totals).getByText(/Meterline committed-capacity scenario is disabled/i)).toBeInTheDocument();
+    expect(within(totals).queryByText(/Includes the 0%/i)).not.toBeInTheDocument();
   });
 
   it('shows the Meterline CTA when estimated monthly savings exceed $1,000', async () => {

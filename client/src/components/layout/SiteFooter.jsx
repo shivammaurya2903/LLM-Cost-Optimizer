@@ -11,7 +11,7 @@ const PRODUCT_LINKS = [
 
 const ASSUMPTIONS = [
   'Routing, caching, and batch eligibility are documented heuristics.',
-  'The 20% Meterline committed-capacity discount is an assignment assumption, not a provider-wide offer.',
+  'The default 20% Meterline committed-capacity discount is an assignment assumption, not a provider-wide offer.',
   'Prices are dated official snapshots, not live billing data.',
 ];
 

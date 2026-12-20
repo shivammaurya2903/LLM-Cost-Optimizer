@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Loader2, Scale, ShieldCheck, Tags } from 'lucide-react';
-import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared';
+import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared/enums';
 
 import { Button } from '../ui/button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.jsx';

@@ -23,9 +23,14 @@ const envSchema = z.object({
   PRICING_STALE_AFTER_DAYS: z.coerce.number().int().positive().default(30),
   // Optional bearer token enabling narrow admin endpoints (pricing/lifecycle).
   ADMIN_API_TOKEN: z.string().optional(),
-  LLM_INPUT_USD_PER_1M: z.coerce.number().nonnegative().default(0.15),
-  LLM_OUTPUT_USD_PER_1M: z.coerce.number().nonnegative().default(0.6),
-  LLM_DAILY_BUDGET_USD: z.coerce.number().positive().default(5),
+  LLM_INPUT_USD_PER_1M: z.coerce.number().positive().default(0.15),
+  LLM_OUTPUT_USD_PER_1M: z.coerce.number().positive().default(0.6),
+  // Hard assignment cap: configuration may lower the budget but never raise it.
+  LLM_DAILY_BUDGET_USD: z.coerce
+    .number()
+    .positive()
+    .max(5, "LLM_DAILY_BUDGET_USD cannot exceed the $5/day assignment cap.")
+    .default(5),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("TokenPilot <onboarding@resend.dev>"),
   LEAD_NOTIFICATION_TO: z.string().optional(),

@@ -1,4 +1,4 @@
-import { PROVIDERS, QUALITY_REQUIREMENTS } from '@tokenpilot/shared';
+import { PROVIDERS, QUALITY_REQUIREMENTS } from '@tokenpilot/shared/enums';
 
 export const PREFERENCES_STORAGE_KEY = 'tokenpilot.preferences.v1';
 

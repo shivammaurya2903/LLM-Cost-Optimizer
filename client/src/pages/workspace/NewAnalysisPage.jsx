@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Check, Loader2, Plus, Trash2 } from 'lucide-react';
-import { LIMITS, OPTIMIZATION_LEVERS } from '@tokenpilot/shared';
+import { LIMITS, OPTIMIZATION_LEVERS } from '@tokenpilot/shared/enums';
 
 import { PageHeader } from '../../components/common/page-header.jsx';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert.jsx';
@@ -180,38 +180,72 @@ export default function NewAnalysisPage() {
   const skipNextSaveRef = useRef(false);
 
   // Debounced autosave: persist only after real edits, never on first mount.
+  // Pending edits are flushed synchronously on unmount/pagehide so a quick
+  // reload or navigation cannot lose the last keystrokes.
   useEffect(() => {
+    /** @type {Array<Record<string, unknown>>|null} */
+    let pendingLines = null;
+
+    /** @param {Array<Record<string, unknown>>} lines @param {boolean} updateStatus */
+    const persistLines = (lines, updateStatus) => {
+      const draftLines = lines.map((line, index) =>
+        toDraftLine(line ?? {}, fieldsRef.current[index]?.id),
+      );
+      try {
+        localStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ version: 1, value: draftLines, savedAt: new Date().toISOString() }),
+        );
+        if (updateStatus) setSaveStatus('saved');
+      } catch {
+        if (updateStatus) setSaveStatus('error');
+      }
+    };
+
+    /** @param {boolean} [updateStatus] */
+    const flushPending = (updateStatus = true) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (!pendingLines) return;
+      const lines = pendingLines;
+      pendingLines = null;
+      persistLines(lines, updateStatus);
+    };
+
     const subscription = watch((values) => {
       if (!values?.lines || values.lines.length === 0) return;
       setErrorSummary((previous) => (previous ? null : previous));
 
       if (skipNextSaveRef.current) {
         skipNextSaveRef.current = false;
+        pendingLines = null;
         return;
       }
 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      pendingLines = /** @type {Array<Record<string, unknown>>} */ (values.lines);
       setSaveStatus('pending');
 
       saveTimerRef.current = setTimeout(() => {
         saveTimerRef.current = null;
-        const draftLines = values.lines.map((line, index) =>
-          toDraftLine(line ?? {}, fieldsRef.current[index]?.id),
-        );
-        try {
-          localStorage.setItem(
-            DRAFT_STORAGE_KEY,
-            JSON.stringify({ version: 1, value: draftLines, savedAt: new Date().toISOString() }),
-          );
-          setSaveStatus('saved');
-        } catch {
-          setSaveStatus('error');
-        }
+        if (!pendingLines) return;
+        const lines = pendingLines;
+        pendingLines = null;
+        persistLines(lines, true);
       }, 250);
     });
 
+    const handlePageHide = () => flushPending(true);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+
     return () => {
       subscription.unsubscribe();
+      flushPending(false);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;

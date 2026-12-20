@@ -5,7 +5,7 @@ import {
   QUALITY_REQUIREMENTS,
   TASK_TYPE_LABELS,
   TASK_TYPES,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { Input } from '../ui/input.jsx';
 import {
@@ -82,9 +82,9 @@ export default function ReviewLineCard({
       <legend className="sr-only">Extracted workload {lineNumber}</legend>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <h3 className="text-sm font-semibold tracking-tight text-foreground">
+        <h2 className="text-sm font-semibold tracking-tight text-foreground">
           Extracted workload {lineNumber}
-        </h3>
+        </h2>
         <p className="text-xs text-muted-foreground">
           {missing.length > 0
             ? `${missing.length} field${missing.length === 1 ? '' : 's'} left blank by the extraction`

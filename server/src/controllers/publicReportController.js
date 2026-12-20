@@ -4,6 +4,10 @@ import { ERROR_CODES, publicIdSchema } from '@tokenpilot/shared';
 import { getPublicReport } from '../services/reportService.js';
 import { escapeHtml, renderPublicReportPage } from '../services/publicReportPage.js';
 
+/** Strict CSP shared by the public HTML page and its unavailable-link pages. */
+const PUBLIC_REPORT_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'";
+
 /**
  * Server-rendered public report at /r/:publicId. Crawlers receive real OG and
  * Twitter metadata; no JavaScript is required. The data comes only from the
@@ -21,10 +25,7 @@ export async function getPublicReportPage(req, res) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'",
-    );
+    res.setHeader('Content-Security-Policy', PUBLIC_REPORT_CSP);
     res.status(200).send(
       renderPublicReportPage(report, {
         publicApiUrl: env.PUBLIC_API_URL,
@@ -43,6 +44,7 @@ export async function getPublicReportPage(req, res) {
         .status(status)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
         .setHeader('Cache-Control', 'no-store')
+        .setHeader('Content-Security-Policy', PUBLIC_REPORT_CSP)
         .send(
           `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)} — TokenPilot</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui;background:#070b14;color:#cbd5e1;padding:48px;max-width:640px;margin:auto"><h1 style="color:#fff">${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p><p><a style="color:#2dd4bf" href="${escapeHtml(env.PUBLIC_APP_URL)}/workload">Analyze a workload</a></p></body></html>`,
         );

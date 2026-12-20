@@ -1,5 +1,5 @@
 import { Controller, useWatch } from 'react-hook-form';
-import { AlertCircle, Trash2 } from 'lucide-react';
+import { AlertCircle, ChevronDown, Trash2 } from 'lucide-react';
 import {
   LIMITS,
   PROVIDERS,
@@ -8,13 +8,12 @@ import {
   QUALITY_REQUIREMENT_LABELS,
   TASK_TYPES,
   TASK_TYPE_LABELS,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { Button } from '../ui/button.jsx';
 import { Card } from '../ui/card.jsx';
 import { Input } from '../ui/input.jsx';
 import { Label } from '../ui/label.jsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.jsx';
 import { cn } from '../../lib/cn.js';
 import { formatDate } from '../../lib/format.js';
 
@@ -63,6 +62,48 @@ function percentRule(emptyMessage = 'Enter a percentage (0–100).') {
       return true;
     },
   };
+}
+
+/**
+ * Lightweight native select styled to match the design system. Native controls
+ * are keyboard/screen-reader friendly and avoid shipping a large popover
+ * runtime on the most important form page.
+ * @param {{
+ *   id: string,
+ *   value: string,
+ *   onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void,
+ *   onBlur?: () => void,
+ *   disabled?: boolean,
+ *   hint?: string,
+ *   error?: string,
+ *   children: React.ReactNode,
+ * }} props
+ */
+function NativeSelect({ id, value, onChange, onBlur, disabled, hint, error, children }) {
+  return (
+    <div className="relative">
+      <select
+        id={id}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+        disabled={disabled}
+        className={cn(
+          'flex h-9 w-full min-w-0 appearance-none rounded-md border border-input bg-card px-3 py-2 pr-9 text-sm text-foreground shadow-xs transition-colors outline-none',
+          'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
+          'aria-invalid:border-danger aria-invalid:focus-visible:ring-danger/20',
+          'disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-70',
+        )}
+        {...fieldAria(id, hint, error)}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
+  );
 }
 
 /**
@@ -274,7 +315,7 @@ export default function WorkloadLineCard({
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">Workload line {index + 1}</h3>
+          <h2 className="text-sm font-semibold text-foreground">Workload line {index + 1}</h2>
           {selectedModel ? (
             <p className="mt-1 text-xs leading-5 text-muted-foreground">{modelMeta(selectedModel)}</p>
           ) : null}
@@ -299,26 +340,23 @@ export default function WorkloadLineCard({
           rules={enumRule(PROVIDERS, 'Choose a provider.')}
           render={({ field, fieldState }) => (
             <FieldShell id={idFor('provider')} label="Provider" error={fieldState.error?.message}>
-              <Select
+              <NativeSelect
+                id={idFor('provider')}
                 value={field.value ?? ''}
-                onValueChange={(next) => onProviderChange(index, next)}
+                onChange={(event) => onProviderChange(index, event.target.value)}
+                onBlur={field.onBlur}
                 disabled={disabled}
+                error={fieldState.error?.message}
               >
-                <SelectTrigger
-                  id={idFor('provider')}
-                  className="w-full"
-                  {...fieldAria(idFor('provider'), undefined, fieldState.error?.message)}
-                >
-                  <SelectValue placeholder="Select provider" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {PROVIDER_LABELS[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="" disabled>
+                  Select provider
+                </option>
+                {PROVIDERS.map((item) => (
+                  <option key={item} value={item}>
+                    {PROVIDER_LABELS[item]}
+                  </option>
+                ))}
+              </NativeSelect>
             </FieldShell>
           )}
         />
@@ -340,27 +378,29 @@ export default function WorkloadLineCard({
                 hint={modelHint}
                 error={fieldState.error?.message}
               >
-                <Select value={field.value ?? ''} onValueChange={field.onChange} disabled={selectDisabled}>
-                  <SelectTrigger
-                    id={idFor('modelId')}
-                    className="w-full"
-                    {...fieldAria(idFor('modelId'), modelHint, fieldState.error?.message)}
-                  >
-                    <SelectValue placeholder={placeholder} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {isStale ? (
-                      <SelectItem value={field.value} disabled>
-                        {field.value} (not in current catalogue)
-                      </SelectItem>
-                    ) : null}
-                    {providerModels.map((model) => (
-                      <SelectItem key={model.modelId} value={model.modelId}>
-                        {model.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <NativeSelect
+                  id={idFor('modelId')}
+                  value={field.value ?? ''}
+                  onChange={(event) => field.onChange(event.target.value)}
+                  onBlur={field.onBlur}
+                  disabled={selectDisabled}
+                  hint={modelHint}
+                  error={fieldState.error?.message}
+                >
+                  <option value="" disabled>
+                    {placeholder}
+                  </option>
+                  {isStale ? (
+                    <option value={field.value} disabled>
+                      {field.value} (not in current catalogue)
+                    </option>
+                  ) : null}
+                  {providerModels.map((model) => (
+                    <option key={model.modelId} value={model.modelId}>
+                      {model.displayName}
+                    </option>
+                  ))}
+                </NativeSelect>
               </FieldShell>
             );
           }}
@@ -405,22 +445,23 @@ export default function WorkloadLineCard({
           rules={enumRule(TASK_TYPES, 'Choose a task type.')}
           render={({ field, fieldState }) => (
             <FieldShell id={idFor('taskType')} label="Task type" error={fieldState.error?.message}>
-              <Select value={field.value ?? ''} onValueChange={field.onChange} disabled={disabled}>
-                <SelectTrigger
-                  id={idFor('taskType')}
-                  className="w-full"
-                  {...fieldAria(idFor('taskType'), undefined, fieldState.error?.message)}
-                >
-                  <SelectValue placeholder="Select task type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TASK_TYPES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {TASK_TYPE_LABELS[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <NativeSelect
+                id={idFor('taskType')}
+                value={field.value ?? ''}
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+                disabled={disabled}
+                error={fieldState.error?.message}
+              >
+                <option value="" disabled>
+                  Select task type
+                </option>
+                {TASK_TYPES.map((item) => (
+                  <option key={item} value={item}>
+                    {TASK_TYPE_LABELS[item]}
+                  </option>
+                ))}
+              </NativeSelect>
             </FieldShell>
           )}
         />
@@ -436,26 +477,24 @@ export default function WorkloadLineCard({
               hint={QUALITY_HINT}
               error={fieldState.error?.message}
             >
-              <Select value={field.value ?? ''} onValueChange={field.onChange} disabled={disabled}>
-                <SelectTrigger
-                  id={idFor('qualityRequirement')}
-                  className="w-full"
-                  {...fieldAria(
-                    idFor('qualityRequirement'),
-                    QUALITY_HINT,
-                    fieldState.error?.message,
-                  )}
-                >
-                  <SelectValue placeholder="Select quality bar" />
-                </SelectTrigger>
-                <SelectContent>
-                  {QUALITY_REQUIREMENTS.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {QUALITY_REQUIREMENT_LABELS[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <NativeSelect
+                id={idFor('qualityRequirement')}
+                value={field.value ?? ''}
+                onChange={(event) => field.onChange(event.target.value)}
+                onBlur={field.onBlur}
+                disabled={disabled}
+                hint={QUALITY_HINT}
+                error={fieldState.error?.message}
+              >
+                <option value="" disabled>
+                  Select quality bar
+                </option>
+                {QUALITY_REQUIREMENTS.map((item) => (
+                  <option key={item} value={item}>
+                    {QUALITY_REQUIREMENT_LABELS[item]}
+                  </option>
+                ))}
+              </NativeSelect>
             </FieldShell>
           )}
         />

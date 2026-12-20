@@ -11,7 +11,7 @@ import {
 } from '../ui/card.jsx';
 import { Input } from '../ui/input.jsx';
 import MetricCard from './MetricCard.jsx';
-import { API_BASE } from '../../lib/api.js';
+import { interactiveReportUrl, serverReportUrl } from '../../lib/reportLinks.js';
 import { formatPercent, formatUsd } from '../../lib/format.js';
 
 /**
@@ -27,6 +27,10 @@ export function ReportKpis({ report }) {
   const discount = Number.isFinite(report.meterlineDiscountPercent)
     ? report.meterlineDiscountPercent
     : 20;
+  const meterlineNote =
+    discount > 0
+      ? `Includes the ${discount}% Meterline committed-capacity assumption applied to residual cost.`
+      : 'The Meterline committed-capacity scenario is disabled for this report.';
 
   return (
     <section aria-label="Report totals">
@@ -64,8 +68,7 @@ export function ReportKpis({ report }) {
       </div>
 
       <p className="mt-2 text-xs leading-5 text-subtle-foreground">
-        Estimate, not a guarantee. Includes the {discount}% Meterline committed-capacity
-        assumption applied to residual cost.
+        Estimate, not a guarantee. {meterlineNote}
       </p>
     </section>
   );
@@ -90,9 +93,10 @@ export function ThresholdCallout({ report }) {
           Estimated savings exceed $1,000 per month.
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-          Large enough to justify a contract conversation. The {discount}% Meterline
-          committed-capacity assumption is labeled as an assignment assumption — not a
-          provider-wide discount.
+          Large enough to justify a contract conversation.{' '}
+          {discount > 0
+            ? `The ${discount}% Meterline committed-capacity assumption is labeled as an assignment assumption — not a provider-wide discount.`
+            : 'The Meterline committed-capacity scenario is disabled for this report.'}
         </p>
         <Button asChild variant="outline" size="sm" className="mt-4">
           <a href="#lead">Talk to Meterline</a>
@@ -181,8 +185,7 @@ export function ShareMathCard({ report, onOpenShare }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const inputRef = useRef(null);
-  const publicUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/share/${report.publicId}` : '';
+  const publicUrl = serverReportUrl(report.publicId);
 
   async function handleCopy() {
     try {
@@ -205,7 +208,8 @@ export function ShareMathCard({ report, onOpenShare }) {
       <CardHeader>
         <CardTitle>Share the math</CardTitle>
         <CardDescription>
-          A read-only snapshot anyone can check without an account.
+          A read-only snapshot anyone can check without an account. The copied link includes
+          Open Graph/Twitter preview metadata.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -270,12 +274,12 @@ export function ShareMathCard({ report, onOpenShare }) {
             <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
           <a
-            href={`${API_BASE}/r/${report.publicId}`}
+            href={interactiveReportUrl(report.publicId)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
           >
-            Server-rendered preview
+            Interactive report
             <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
         </div>

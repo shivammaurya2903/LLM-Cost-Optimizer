@@ -56,7 +56,8 @@ export default function PublicLayout({ children }) {
                 assumptions. Estimates are not guarantees.
               </p>
               <p className="text-subtle-foreground">
-                The 20% Meterline discount is an assignment assumption.
+                The default 20% Meterline discount is an assignment assumption and can be disabled
+                or adjusted per analysis.
               </p>
             </div>
           </div>

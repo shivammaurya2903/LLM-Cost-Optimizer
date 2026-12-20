@@ -20,13 +20,33 @@ const urls = { publicApiUrl: 'https://api.example.com', publicAppUrl: 'https://a
 
 describe('public report page Meterline label', () => {
   it('reflects a configured Meterline percentage', () => {
-    const html = renderPublicReportPage({ ...baseReport, meterlineDiscountPercent: 15 }, urls);
+    const html = renderPublicReportPage(
+      {
+        ...baseReport,
+        meterlineDiscountPercent: 15,
+        disclaimer:
+          'Estimates are not guarantees. The 15% Meterline committed-capacity discount is a scenario assumption, not a provider-wide offer.',
+      },
+      urls,
+    );
     expect(html).toContain('Meterline 15% assumption');
     expect(html).not.toContain('Meterline 20% assumption');
+    expect(html).toContain('The 15% Meterline committed-capacity discount is a scenario assumption');
+    expect(html).not.toContain('The 20% Meterline committed-capacity discount is an assignment assumption');
   });
 
-  it('labels a disabled scenario honestly', () => {
-    const html = renderPublicReportPage({ ...baseReport, meterlineDiscountPercent: 0 }, urls);
+  it('labels a disabled scenario honestly and uses the disabled disclaimer', () => {
+    const html = renderPublicReportPage(
+      {
+        ...baseReport,
+        meterlineDiscountPercent: 0,
+        disclaimer:
+          'Estimates are not guarantees. The Meterline committed-capacity scenario is disabled.',
+      },
+      urls,
+    );
     expect(html).toContain('Meterline scenario disabled');
+    expect(html).toContain('The Meterline committed-capacity scenario is disabled.');
+    expect(html).not.toContain('The 20% Meterline committed-capacity discount is an assignment assumption');
   });
 });

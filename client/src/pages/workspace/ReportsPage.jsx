@@ -33,6 +33,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useReportHistory } from '../../hooks/useReportHistory.js';
 import { clearReports, removeReport } from '../../lib/reportHistory.js';
 import { formatDate, formatPercent, formatUsd, shortPublicId } from '../../lib/format.js';
+import { serverReportUrl } from '../../lib/reportLinks.js';
 
 /**
  * @param {{ source: 'manual'|'llm_confirmed' }} props
@@ -121,7 +122,7 @@ export default function ReportsPage() {
    * @param {Record<string, any>} entry
    */
   async function handleCopy(entry) {
-    const url = `${window.location.origin}/share/${entry.publicId}`;
+    const url = serverReportUrl(entry.publicId);
     setCopyError(null);
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {

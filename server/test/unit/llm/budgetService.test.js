@@ -142,4 +142,30 @@ describe('LLM budget service', () => {
 
     await expect(service.assertBudgetAvailable()).rejects.toBeInstanceOf(BudgetCheckFailedError);
   });
+
+  it('never lets configuration raise the hard $5/day ceiling', async () => {
+    const { service, repository } = setup({ dailyBudgetUsd: 10, spent: 4.99 });
+
+    await expect(service.assertBudgetAvailable()).resolves.toEqual({
+      spentUsd: 4.99,
+      dailyBudgetUsd: 5,
+    });
+    expect(repository.sumSpendForDate).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed when token pricing is not usable for accounting', async () => {
+    const repository = {
+      sumSpendForDate: vi.fn(async () => 0),
+      recordUsage: vi.fn(async () => {}),
+    };
+    const service = createBudgetService({
+      repository,
+      now: () => NOON_UTC,
+      dailyBudgetUsd: 5,
+      inputUsdPer1m: 0,
+      outputUsdPer1m: 0.6,
+    });
+
+    await expect(service.assertBudgetAvailable()).rejects.toBeInstanceOf(BudgetCheckFailedError);
+  });
 });

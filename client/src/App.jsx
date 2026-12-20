@@ -4,17 +4,20 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import ErrorBoundary from './components/common/error-boundary.jsx';
 import MarketingLayout from './components/layout/MarketingLayout.jsx';
 import WorkspaceLayout from './components/layout/WorkspaceLayout.jsx';
-import IntakePage from './pages/workspace/IntakePage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
-import ModelRouterPage from './pages/workspace/ModelRouterPage.jsx';
 import NewAnalysisPage from './pages/workspace/NewAnalysisPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
-import OverviewPage from './pages/workspace/OverviewPage.jsx';
-import PricingPage from './pages/workspace/PricingPage.jsx';
-import ReportsPage from './pages/workspace/ReportsPage.jsx';
-import ReviewPage from './pages/workspace/ReviewPage.jsx';
-import SettingsPage from './pages/workspace/SettingsPage.jsx';
 
+// Route-level splitting keeps the initial bundle small for secondary workspace
+// pages; the landing page and New Analysis page stay in the initial bundle so
+// both primary journeys paint without a lazy-chunk waterfall.
+const IntakePage = lazy(() => import('./pages/workspace/IntakePage.jsx'));
+const ModelRouterPage = lazy(() => import('./pages/workspace/ModelRouterPage.jsx'));
+const OverviewPage = lazy(() => import('./pages/workspace/OverviewPage.jsx'));
+const PricingPage = lazy(() => import('./pages/workspace/PricingPage.jsx'));
+const ReportsPage = lazy(() => import('./pages/workspace/ReportsPage.jsx'));
+const ReviewPage = lazy(() => import('./pages/workspace/ReviewPage.jsx'));
+const SettingsPage = lazy(() => import('./pages/workspace/SettingsPage.jsx'));
 const PublicReportPage = lazy(() => import('./pages/report/PublicReportPage.jsx'));
 const ReportDashboardPage = lazy(() => import('./pages/report/ReportDashboardPage.jsx'));
 
@@ -32,6 +35,11 @@ function PageLoading() {
   );
 }
 
+/** @param {{ children: React.ReactNode }} props */
+function LazyPage({ children }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -42,20 +50,69 @@ export default function App() {
         </Route>
 
         <Route element={<WorkspaceLayout />}>
-          <Route path="/app" element={<OverviewPage />} />
+          <Route
+            path="/app"
+            element={
+              <LazyPage>
+                <OverviewPage />
+              </LazyPage>
+            }
+          />
           <Route path="/app/new" element={<NewAnalysisPage />} />
-          <Route path="/app/new/describe" element={<IntakePage />} />
-          <Route path="/app/review" element={<ReviewPage />} />
-          <Route path="/app/reports" element={<ReportsPage />} />
-          <Route path="/app/router" element={<ModelRouterPage />} />
-          <Route path="/app/pricing" element={<PricingPage />} />
-          <Route path="/app/settings" element={<SettingsPage />} />
+          <Route
+            path="/app/new/describe"
+            element={
+              <LazyPage>
+                <IntakePage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/app/review"
+            element={
+              <LazyPage>
+                <ReviewPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/app/reports"
+            element={
+              <LazyPage>
+                <ReportsPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/app/router"
+            element={
+              <LazyPage>
+                <ModelRouterPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/app/pricing"
+            element={
+              <LazyPage>
+                <PricingPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/app/settings"
+            element={
+              <LazyPage>
+                <SettingsPage />
+              </LazyPage>
+            }
+          />
           <Route
             path="/report/:publicId"
             element={
-              <Suspense fallback={<PageLoading />}>
+              <LazyPage>
                 <ReportDashboardPage />
-              </Suspense>
+              </LazyPage>
             }
           />
         </Route>
@@ -63,9 +120,9 @@ export default function App() {
         <Route
           path="/share/:publicId"
           element={
-            <Suspense fallback={<PageLoading />}>
+            <LazyPage>
               <PublicReportPage />
-            </Suspense>
+            </LazyPage>
           }
         />
 

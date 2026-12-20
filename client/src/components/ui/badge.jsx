@@ -10,7 +10,7 @@ const badgeVariants = cva(
         default: 'border-border bg-muted text-muted-foreground',
         primary: 'border-primary/15 bg-primary-soft text-primary',
         success: 'border-success-border bg-success-soft text-success',
-        teal: 'border-teal-border bg-teal-soft text-teal-700',
+        teal: 'border-teal-border bg-teal-soft text-teal',
         warning: 'border-warning-border bg-warning-soft text-warning',
         danger: 'border-danger-border bg-danger-soft text-danger',
         outline: 'border-border-strong bg-transparent text-muted-foreground',

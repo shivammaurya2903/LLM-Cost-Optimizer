@@ -270,7 +270,7 @@ describe('LLM client', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('returns zero token counts when the provider omits usage', async () => {
+  it('records a conservative estimate and flags it when the provider omits usage', async () => {
     const { client } = makeClient([
       {
         ok: true,
@@ -280,10 +280,17 @@ describe('LLM client', () => {
         }),
       },
     ]);
+    const onUsage = vi.fn();
 
-    const result = await client.extractDraft('We send 10,000 summarization requests per month.');
+    const result = await client.extractDraft('We send 10,000 summarization requests per month.', {
+      onUsage,
+    });
 
-    expect(result.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
+    expect(result.usageEstimated).toBe(true);
+    expect(result.usage.outputTokens).toBe(2000);
+    expect(result.usage.inputTokens).toBeGreaterThan(64);
+    expect(onUsage).toHaveBeenCalledWith(result.usage);
+    expect(result.usage.inputTokens).toBeGreaterThan(0);
   });
 
   it('strips optional markdown fences', () => {

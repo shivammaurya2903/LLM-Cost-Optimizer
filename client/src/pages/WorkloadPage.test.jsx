@@ -1,5 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor } from '@testing-library/react';import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -132,6 +131,25 @@ describe('NewAnalysisPage', () => {
       ([url, options]) => String(url).endsWith('/api/reports') && options.method === 'POST',
     );
     expect(reportCalls).toHaveLength(0);
+  });
+
+  it('flushes a pending draft edit on unmount and restores it on remount', async () => {
+    localStorage.clear();
+    installFetch();
+    const first = renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText(/catalogue snapshot dec 16, 2026/i)).toBeInTheDocument(),
+    );
+    await userEvent.type(screen.getByLabelText('Requests per month'), '4321');
+    // Unmount before the 250 ms autosave debounce fires.
+    first.unmount();
+
+    const draft = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY));
+    expect(draft.value[0].requestsPerMonth).toBe('4321');
+
+    renderPage();
+    expect(screen.getByLabelText('Requests per month')).toHaveValue(4321);
   });
 
   it('persists the draft and submits converted numbers, then navigates to the report', async () => {

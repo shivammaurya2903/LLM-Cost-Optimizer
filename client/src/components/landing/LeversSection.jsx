@@ -59,9 +59,10 @@ export function LeversSection() {
                 Meterline 20% committed-capacity discount — an assignment assumption
               </h3>
               <p className="mt-1.5 text-sm leading-6 text-foreground/80">
-                Results apply an additional 20% to the residual optimized cost to model a
-                committed-capacity agreement. It is not an actual provider-wide discount: it is an
-                assignment assumption, applied to the residual, and labeled in every report.
+                By default, results apply an additional 20% to the residual optimized cost to model
+                a committed-capacity agreement. The scenario can be adjusted or disabled in an
+                analysis. It is not an actual provider-wide discount: it is an assignment
+                assumption, applied to the residual, and labeled in every report.
               </p>
             </div>
           </div>

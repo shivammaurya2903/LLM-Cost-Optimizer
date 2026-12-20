@@ -1,6 +1,7 @@
 import { intakeDraftSchema } from '@tokenpilot/shared';
 
 import { env } from '../../config/env.js';
+import { logger } from '../../lib/logger.js';
 import { buildUserPrompt, SYSTEM_PROMPT } from './prompts.js';
 
 /** Per-attempt request timeout (ADR-011). */
@@ -83,17 +84,6 @@ export class LlmInvalidResponseError extends Error {
 }
 
 /**
- * @param {unknown} value
- * @param {number} [fallback]
- * @returns {number}
- */
-function nonNegativeInteger(value, fallback = 0) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric) || numeric < 0) return fallback;
-  return Math.trunc(numeric);
-}
-
-/**
  * @param {string} text
  * @param {number} maxLength
  * @returns {string}
@@ -139,16 +129,55 @@ function formatValidationIssues(error) {
 
 /**
  * @param {unknown} payload
- * @returns {{ inputTokens: number, outputTokens: number }}
+ * @returns {{ inputTokens: number, outputTokens: number, reported: boolean }}
  */
 function normalizeUsage(payload) {
-  const usage = /** @type {{ prompt_tokens?: unknown, completion_tokens?: unknown }} */ (
+  const usage = /** @type {{ usage?: { prompt_tokens?: unknown, completion_tokens?: unknown } }} */ (
     payload ?? {}
-  );
+  ).usage;
+  const prompt = Number(usage?.prompt_tokens);
+  const completion = Number(usage?.completion_tokens);
+  // A real prompt always has at least one input token; zero/absent values are
+  // treated as unreported so the conservative estimate accounts for the call.
+  const hasPrompt = Number.isFinite(prompt) && prompt > 0;
+  const hasCompletion = Number.isFinite(completion) && completion >= 0;
   return {
-    inputTokens: nonNegativeInteger(usage.prompt_tokens),
-    outputTokens: nonNegativeInteger(usage.completion_tokens),
+    inputTokens: hasPrompt ? Math.trunc(prompt) : 0,
+    outputTokens: hasCompletion ? Math.trunc(completion) : 0,
+    reported: hasPrompt && hasCompletion,
   };
+}
+
+/**
+ * Conservative spend estimate used when a provider omits token usage. Without
+ * it an unaccounted paid call would silently widen the $5/day cap; estimating
+ * from prompt length and the hard output cap can only over-count, never under.
+ * @param {Array<{ role: string, content: string }>} messages
+ * @returns {{ inputTokens: number, outputTokens: number }}
+ */
+function conservativeUsage(messages) {
+  const characters = messages.reduce((sum, message) => sum + String(message.content ?? '').length, 0);
+  return {
+    inputTokens: Math.ceil(characters / 2) + 64,
+    outputTokens: MAX_RESPONSE_TOKENS,
+  };
+}
+
+/**
+ * Returns reported usage, or a logged conservative estimate when the provider
+ * omitted usage (or returned only one side of it). Fail-closed for the budget:
+ * callers always record a non-zero amount for any completed paid attempt.
+ * @param {{ usage: { inputTokens: number, outputTokens: number }, usageReported: boolean }} result
+ * @param {Array<{ role: string, content: string }>} messages
+ * @returns {{ usage: { inputTokens: number, outputTokens: number }, estimated: boolean }}
+ */
+function accountAttemptUsage(result, messages) {
+  if (result.usageReported) {
+    return { usage: result.usage, estimated: false };
+  }
+  const usage = conservativeUsage(messages);
+  logger.warn('llm_usage_missing_estimated', usage);
+  return { usage, estimated: true };
 }
 
 /**
@@ -252,7 +281,7 @@ export function createLlmClient({
    * token usage; throws typed transport errors.
    * @param {Array<{ role: 'system'|'user'|'assistant', content: string }>} messages
    * @param {number} timeoutMs
-   * @returns {Promise<{ content: string|null, usage: { inputTokens: number, outputTokens: number } }>}
+   * @returns {Promise<{ content: string|null, usage: { inputTokens: number, outputTokens: number }, usageReported: boolean }>}
    */
   async function postChat(messages, timeoutMs) {
     const controller = new AbortController();
@@ -290,7 +319,11 @@ export function createLlmClient({
         payload = await response.json();
       } catch (error) {
         if (isAbortError(error)) throw new LlmTimeoutError();
-        return { content: null, usage: { inputTokens: 0, outputTokens: 0 } };
+        return {
+          content: null,
+          usage: { inputTokens: 0, outputTokens: 0 },
+          usageReported: false,
+        };
       }
 
       const choice = /** @type {{ choices?: Array<{ message?: { content?: unknown } }> }} */ (
@@ -298,12 +331,12 @@ export function createLlmClient({
       ).choices?.[0];
       const rawContent = choice?.message?.content;
       const content = typeof rawContent === 'string' ? rawContent : null;
+      const usage = normalizeUsage(payload);
 
       return {
         content,
-        usage: normalizeUsage(
-          /** @type {{ usage?: unknown }} */ (payload ?? {}).usage,
-        ),
+        usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+        usageReported: usage.reported,
       };
     } finally {
       clearTimeout(timer);
@@ -325,7 +358,7 @@ export function createLlmClient({
    *   onUsage?: (usage: {inputTokens:number, outputTokens:number}) => Promise<void>|void,
    *   beforeRepair?: () => Promise<void>|void,
    * }} [hooks]
-   * @returns {Promise<{ draft: import('zod').infer<typeof intakeDraftSchema>, usage: { inputTokens: number, outputTokens: number } }>}
+   * @returns {Promise<{ draft: import('zod').infer<typeof intakeDraftSchema>, usage: { inputTokens: number, outputTokens: number }, usageEstimated: boolean }>}
    */
   async function extractDraft(description, hooks = {}) {
     if (!isConfigured()) throw new LlmNotConfiguredError();
@@ -339,11 +372,16 @@ export function createLlmClient({
 
     const firstTimeout = Math.min(requestTimeoutMs, Math.max(1, deadlineAt - now()));
     const first = await postChat(messages, firstTimeout);
-    if (hooks.onUsage) await hooks.onUsage(first.usage);
-    let totalUsage = sumUsage(first.usage, {});
+    const firstUsage = accountAttemptUsage(first, messages);
+    if (hooks.onUsage) await hooks.onUsage(firstUsage.usage);
+    let totalUsage = sumUsage(firstUsage.usage, {});
     const firstParsed = parseDraft(first.content);
     if (firstParsed.draft) {
-      return { draft: firstParsed.draft, usage: totalUsage };
+      return {
+        draft: firstParsed.draft,
+        usage: totalUsage,
+        usageEstimated: firstUsage.estimated,
+      };
     }
 
     const remaining = deadlineAt - now();
@@ -367,11 +405,16 @@ export function createLlmClient({
       repairMessages,
       Math.min(requestTimeoutMs, Math.max(1, deadlineAt - now())),
     );
-    if (hooks.onUsage) await hooks.onUsage(repair.usage);
-    totalUsage = sumUsage(totalUsage, repair.usage);
+    const repairUsage = accountAttemptUsage(repair, repairMessages);
+    if (hooks.onUsage) await hooks.onUsage(repairUsage.usage);
+    totalUsage = sumUsage(totalUsage, repairUsage.usage);
     const repairedParsed = parseDraft(repair.content);
     if (repairedParsed.draft) {
-      return { draft: repairedParsed.draft, usage: totalUsage };
+      return {
+        draft: repairedParsed.draft,
+        usage: totalUsage,
+        usageEstimated: firstUsage.estimated || repairUsage.estimated,
+      };
     }
 
     throw new LlmInvalidResponseError(

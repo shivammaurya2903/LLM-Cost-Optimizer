@@ -6,7 +6,7 @@ import {
   PROVIDER_LABELS,
   QUALITY_REQUIREMENTS,
   QUALITY_REQUIREMENT_LABELS,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { PageHeader } from '../../components/common/page-header.jsx';
 import { Button } from '../../components/ui/button.jsx';

@@ -201,6 +201,9 @@ export function validateAdminPricingInput(input, now = new Date()) {
   if (input.supportsCaching === true && cached === null) {
     add('supportsCaching', 'Caching requires a documented cached-input price.');
   }
+  if (input.supportsCaching === false && cached !== null) {
+    add('supportsCaching', 'A cached-input price requires supportsCaching=true.');
+  }
   if (input.supportsBatch === true && !(batch > 0)) {
     add('supportsBatch', 'Batch support requires a positive batch discount.');
   }

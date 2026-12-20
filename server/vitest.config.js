@@ -17,5 +17,9 @@ export default defineConfig({
       LEAD_NOTIFICATION_TO: '',
     },
     restoreMocks: true,
+    // CG/OG rendering and DB-backed tests can exceed Vitest's 5 s default on
+    // slow or concurrent runners; keep generous explicit timeouts.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

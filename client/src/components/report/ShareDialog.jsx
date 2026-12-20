@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '../ui/dialog.jsx';
 import { Input } from '../ui/input.jsx';
-import { API_BASE } from '../../lib/api.js';
+import { interactiveReportUrl, serverReportUrl } from '../../lib/reportLinks.js';
 
 /**
  * Share sheet for the public snapshot: copy the link, open it, or print.
@@ -23,8 +23,7 @@ export default function ShareDialog({ open, onOpenChange, publicId }) {
   const [copyFailed, setCopyFailed] = useState(false);
   const inputRef = useRef(null);
 
-  const publicUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/share/${publicId}` : '';
+  const publicUrl = serverReportUrl(publicId);
 
   useEffect(() => {
     if (!open) {
@@ -56,8 +55,9 @@ export default function ShareDialog({ open, onOpenChange, publicId }) {
       <DialogContent>
         <DialogTitle>Share this report</DialogTitle>
         <DialogDescription>
-          The public snapshot includes totals, lever contributions and assumptions. It never
-          includes your email, company, prompts or internal identifiers.
+          The share link opens a server-rendered snapshot with Open Graph/Twitter preview
+          metadata. It includes totals, lever contributions and assumptions, and never includes
+          your email, company, prompts or internal identifiers.
         </DialogDescription>
 
         <div className="space-y-3">
@@ -101,12 +101,12 @@ export default function ShareDialog({ open, onOpenChange, publicId }) {
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
             <a
-              href={`${API_BASE}/r/${publicId}`}
+              href={interactiveReportUrl(publicId)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
             >
-              Server-rendered preview
+              Interactive report
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           </div>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ExternalLink, History, RefreshCw, Search, Tags } from 'lucide-react';
 
-import { PROVIDER_LABELS, PROVIDERS, MODEL_TIERS } from '@tokenpilot/shared';
+import { PROVIDER_LABELS, PROVIDERS, MODEL_TIERS } from '@tokenpilot/shared/enums';
 
 import { EmptyState } from '../../components/common/empty-state.jsx';
 import { PageHeader } from '../../components/common/page-header.jsx';

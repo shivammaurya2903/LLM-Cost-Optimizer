@@ -1,4 +1,4 @@
-import { PUBLIC_DISCLAIMER } from './publicReport.js';
+import { disclaimerFor, PUBLIC_DISCLAIMER } from './publicReport.js';
 
 /**
  * Escapes text for HTML text and attribute contexts.
@@ -119,6 +119,12 @@ export function renderPublicReportPage(report, urls) {
 
   const assumptions = Array.isArray(report.assumptions) ? report.assumptions : [];
   const assumptionItems = assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+  const disclaimer =
+    typeof report.disclaimer === 'string' && report.disclaimer.trim() !== ''
+      ? report.disclaimer
+      : meterlinePercent === 20
+        ? PUBLIC_DISCLAIMER
+        : disclaimerFor(meterlinePercent);
 
   return `<!doctype html>
 <html lang="en">
@@ -216,7 +222,7 @@ export function renderPublicReportPage(report, urls) {
         : ''
     }
 
-    <p class="note">${escapeHtml(PUBLIC_DISCLAIMER)}</p>
+    <p class="note">${escapeHtml(disclaimer)}</p>
 
     <p><a class="cta" href="${escapeHtml(appBase)}/workload">Analyze your own workload</a></p>
 

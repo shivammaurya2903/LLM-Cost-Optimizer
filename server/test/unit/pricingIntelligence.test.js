@@ -170,6 +170,9 @@ describe('validateAdminPricingInput', () => {
     expect(
       validateAdminPricingInput({ ...valid, supportsBatch: false }, NOW).map((e) => e.field),
     ).toContain('supportsBatch');
+    expect(
+      validateAdminPricingInput({ ...valid, supportsCaching: false }, NOW).map((e) => e.field),
+    ).toContain('supportsCaching');
   });
 
   it('rejects invalid URLs, dates and future check dates', () => {

@@ -2,6 +2,9 @@ import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 import { llmUsageRepository } from '../repositories/llmUsageRepository.js';
 
+/** Hard assignment ceiling: configuration may lower the cap, never raise it. */
+export const MAX_DAILY_BUDGET_USD = 5;
+
 /** The daily LLM spend cap was reached; no provider call may be made. */
 export class BudgetExhaustedError extends Error {
   /**
@@ -94,10 +97,20 @@ export function createBudgetService({
    * @returns {Promise<{ spentUsd: number, dailyBudgetUsd: number }>}
    */
   async function assertBudgetAvailable() {
-    const cap = Number(dailyBudgetUsd);
-    if (!Number.isFinite(cap) || cap <= 0) {
+    const configuredCap = Number(dailyBudgetUsd);
+    const inputPrice = Number(inputUsdPer1m);
+    const outputPrice = Number(outputUsdPer1m);
+    if (
+      !Number.isFinite(configuredCap) ||
+      configuredCap <= 0 ||
+      !Number.isFinite(inputPrice) ||
+      inputPrice <= 0 ||
+      !Number.isFinite(outputPrice) ||
+      outputPrice <= 0
+    ) {
       throw new BudgetCheckFailedError('The LLM budget configuration is invalid.');
     }
+    const cap = Math.min(configuredCap, MAX_DAILY_BUDGET_USD);
 
     try {
       const spend = await repository.sumSpendForDate(utcDayStart(now()));

@@ -8,7 +8,7 @@ import {
   QUALITY_REQUIREMENT_LABELS,
   TASK_TYPES,
   TASK_TYPE_LABELS,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { PageHeader } from '../../components/common/page-header.jsx';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert.jsx';

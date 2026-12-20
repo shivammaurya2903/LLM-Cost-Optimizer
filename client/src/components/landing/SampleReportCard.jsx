@@ -76,8 +76,8 @@ export function SampleReportCard() {
       </ul>
 
       <p className="mt-5 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
-        Includes the 20% Meterline committed-capacity assumption on the residual. Estimates are not
-        guarantees.
+        Includes the default 20% Meterline committed-capacity assumption on the residual.
+        Estimates are not guarantees.
       </p>
     </aside>
   );

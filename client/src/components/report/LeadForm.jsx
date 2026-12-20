@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import {
   MONTHLY_SPEND_BANDS,
   MONTHLY_SPEND_BAND_LABELS,
-} from '@tokenpilot/shared';
+} from '@tokenpilot/shared/enums';
 
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert.jsx';
 import { Button } from '../ui/button.jsx';
@@ -137,8 +137,8 @@ export default function LeadForm({ reportPublicId, source, heading, description,
                     message: 'Enter a valid email address.',
                   },
                   maxLength: {
-                    value: 320,
-                    message: 'Email must be 320 characters or fewer.',
+                    value: 254,
+                    message: 'Email must be 254 characters or fewer.',
                   },
                 })}
               />
