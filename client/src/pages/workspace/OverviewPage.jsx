@@ -155,8 +155,8 @@ function LeverMixCard({ report }) {
         )}
 
         <p className="mt-5 border-t border-border pt-3 text-[11px] leading-5 text-subtle-foreground">
-          The 20% Meterline committed-capacity discount is an assignment assumption, not a published
-          provider price. Estimates are not guarantees.
+          The Meterline committed-capacity discount is a configurable scenario assumption (default
+          20%), not a published provider price. Estimates are not guarantees.
         </p>
 
         <Link
@@ -371,8 +371,8 @@ function PricingSnapshotCard({ pricing }) {
         ) : null}
 
         <p className="border-t border-border pt-3 text-[11px] leading-5 text-subtle-foreground">
-          Estimates include a 20% Meterline committed-capacity discount, an assignment assumption
-          rather than a provider price.
+          Estimates include a configurable Meterline committed-capacity scenario (default 20%), an
+          assignment assumption rather than a provider price.
         </p>
       </CardContent>
     </Card>

@@ -315,6 +315,7 @@ describe('cost engine — aggregation and contract', () => {
 
     expect(Object.keys(result)).toEqual([
       'currency',
+      'engineVersion',
       'pricingCheckedAt',
       'baselineMonthlyCost',
       'optimizedMonthlyCost',
@@ -322,6 +323,7 @@ describe('cost engine — aggregation and contract', () => {
       'annualSavings',
       'savingsPercentage',
       'meterlineDiscountPercent',
+      'disabledLevers',
       'levers',
       'options',
       'topOptions',

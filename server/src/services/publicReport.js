@@ -10,6 +10,41 @@
 export const PUBLIC_DISCLAIMER =
   'Estimates are not guarantees. The 20% Meterline committed-capacity discount is an assignment assumption, not a provider-wide offer.';
 
+/**
+ * Build the disclaimer for the effective Meterline scenario percent.
+ * @param {number} meterlinePercent
+ * @returns {string}
+ */
+export function disclaimerFor(meterlinePercent) {
+  if (meterlinePercent === 20) return PUBLIC_DISCLAIMER;
+  if (meterlinePercent > 0) {
+    return `Estimates are not guarantees. The ${meterlinePercent}% Meterline committed-capacity discount is a scenario assumption, not a provider-wide offer.`;
+  }
+  return 'Estimates are not guarantees. The Meterline committed-capacity scenario is disabled.';
+}
+
+/**
+ * Public availability check for a report row. Returns null when available, or
+ * the reason it must not be served. Used by the public lookup path.
+ * @param {Record<string, any>|null|undefined} reportRow
+ * @param {Date} [now]
+ * @returns {'revoked'|'expired'|null}
+ */
+export function reportUnavailableReason(reportRow, now = new Date()) {
+  if (!reportRow) return null;
+  if (reportRow.revokedAt) return 'revoked';
+  if (reportRow.expiresAt) {
+    const expires =
+      reportRow.expiresAt instanceof Date
+        ? reportRow.expiresAt
+        : new Date(reportRow.expiresAt);
+    if (!Number.isNaN(expires.getTime()) && expires.getTime() <= now.getTime()) {
+      return 'expired';
+    }
+  }
+  return null;
+}
+
 const LEVER_KEYS = ['routing', 'downgrade', 'caching', 'batch', 'meterline'];
 
 /**
@@ -109,18 +144,34 @@ export function sanitizePublicReport(reportRow) {
     reportRow.createdAt instanceof Date
       ? reportRow.createdAt.toISOString()
       : String(reportRow.createdAt ?? '');
+  const expiresAt = reportRow.expiresAt
+    ? reportRow.expiresAt instanceof Date
+      ? reportRow.expiresAt.toISOString()
+      : String(reportRow.expiresAt)
+    : null;
+  const meterlinePercent = Number(reportRow.meterlineDiscountPercent ?? 20);
+  const disabledLevers = Array.isArray(results.disabledLevers)
+    ? results.disabledLevers.map((item) => String(item)).slice(0, 5)
+    : [];
 
   return {
     publicId: String(reportRow.publicId ?? ''),
     createdAt,
+    expiresAt,
     currency: String(reportRow.currency ?? 'USD'),
     baselineMonthlyCost: money(Number(reportRow.baselineMonthlyCost)),
     optimizedMonthlyCost: money(Number(reportRow.optimizedMonthlyCost)),
     monthlySavings: money(Number(reportRow.monthlySavings)),
     annualSavings: money(Number(reportRow.annualSavings)),
     savingsPercentage: percentage(Number(reportRow.savingsPercentage)),
-    meterlineDiscountPercent: Number(reportRow.meterlineDiscountPercent ?? 20),
+    meterlineDiscountPercent: Number.isFinite(meterlinePercent) ? meterlinePercent : 0,
     pricingCheckedAt: results.pricingCheckedAt ? String(results.pricingCheckedAt) : null,
+    calculation: {
+      engineVersion: results.engineVersion ? String(results.engineVersion) : null,
+      pricingCheckedAt: results.pricingCheckedAt ? String(results.pricingCheckedAt) : null,
+      meterlineDiscountPercent: Number.isFinite(meterlinePercent) ? meterlinePercent : 0,
+      disabledLevers,
+    },
     levers: Object.fromEntries(LEVER_KEYS.map((key) => [key, money(levers[key])])),
     options: sanitizeOptions(results.options),
     topOptions: sanitizeOptions(results.topOptions),
@@ -129,6 +180,6 @@ export function sanitizePublicReport(reportRow) {
     assumptions: Array.isArray(results.assumptions)
       ? results.assumptions.map((item) => String(item)).slice(0, 10)
       : [],
-    disclaimer: PUBLIC_DISCLAIMER,
+    disclaimer: disclaimerFor(Number.isFinite(meterlinePercent) ? meterlinePercent : 0),
   };
 }

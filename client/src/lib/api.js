@@ -12,6 +12,14 @@
  * @property {number} batchDiscountPercent
  * @property {string} sourceUrl
  * @property {string} dateChecked
+ * @property {string|null} [effectiveDate]
+ * @property {string|null} [priceVersionId]
+ * @property {boolean} [isVerified]
+ * @property {{status: 'fresh'|'stale'|'unknown', dateChecked: string|null, ageDays: number|null, maxAgeDays: number}} [freshness]
+ * @property {number|null} [contextWindow]
+ * @property {boolean|null} [supportsStreaming]
+ * @property {boolean|null} [supportsTools]
+ * @property {boolean|null} [supportsStructuredOutput]
  */
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
@@ -72,7 +80,9 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  /** @returns {Promise<{ models: PricingModel[] }>} */
+  /**
+   * @returns {Promise<{ models: PricingModel[], freshness?: any, meterlineDiscountPercent?: number, dateChecked?: string|null }>}
+   */
   getPricing: () => request('/api/pricing'),
 
   /**
@@ -112,6 +122,30 @@ export const api = {
    */
   createLead: (payload) =>
     request('/api/leads', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  /** @returns {Promise<{changes: unknown[], checkedAt: string}>} */
+  getPricingChanges: () => request('/api/pricing/changes'),
+
+  /**
+   * @param {string} provider
+   * @param {string} modelId
+   */
+  getPricingHistory: (provider, modelId) =>
+    request(
+      `/api/pricing/${encodeURIComponent(provider)}/${encodeURIComponent(modelId)}/history`,
+    ),
+
+  /**
+   * Quality/capability/budget-aware routing recommendation. The server prices
+   * the request from the active catalogue.
+   * @param {Record<string, unknown>} payload
+   * @returns {Promise<{recommendation: any}>}
+   */
+  recommendRoute: (payload) =>
+    request('/api/router/recommend', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

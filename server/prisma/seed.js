@@ -78,7 +78,9 @@ async function main() {
         pricingUnit: 'per_1m_tokens',
         sourceUrl: entry.sourceUrl,
         dateChecked,
+        effectiveDate: dateChecked,
         isActive: true,
+        isVerified: true,
       },
       update: {
         displayName: entry.displayName,
@@ -89,7 +91,9 @@ async function main() {
         supportsCaching: entry.supportsCaching,
         supportsBatch: entry.supportsBatch,
         sourceUrl: entry.sourceUrl,
+        effectiveDate: dateChecked,
         isActive: true,
+        isVerified: true,
       },
     });
   }

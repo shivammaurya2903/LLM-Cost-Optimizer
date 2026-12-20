@@ -1,17 +1,25 @@
 import { randomBytes } from 'node:crypto';
 
-import { ERROR_CODES } from '@tokenpilot/shared';
+import { ERROR_CODES, MAX_REPORT_EXPIRY_DAYS } from '@tokenpilot/shared';
 
+import { env } from '../config/env.js';
 import { HttpError } from '../lib/httpError.js';
 import { listActiveCatalogue, buildPricingSnapshot } from '../repositories/pricingRepository.js';
-import { createReportWithLines, findReportByPublicId } from '../repositories/reportRepository.js';
+import {
+  createReportWithLines,
+  findReportByPublicId,
+  updateReportLifecycle,
+} from '../repositories/reportRepository.js';
 import { analyzeWorkloads, CostEngineError } from './cost/index.js';
-import { sanitizePublicReport } from './publicReport.js';
+import { reportUnavailableReason, sanitizePublicReport } from './publicReport.js';
 
 /**
  * @typedef {Object} CreateReportInput
  * @property {'manual'|'llm_confirmed'} intakeSource
  * @property {Array<{provider:string,modelId:string,requestsPerMonth:number,inputTokensPerRequest:number,outputTokensPerRequest:number,taskType:string,qualityRequirement:string,repeatedPrefixShare:number,batchEligibleShare:number}>} workloadLines
+ * @property {number} [meterlineDiscountPercent]
+ * @property {string[]} [disabledLevers]
+ * @property {number} [expiresInDays]
  */
 
 /** @returns {string} 22-character unguessable public id */
@@ -42,7 +50,10 @@ export async function createReport(input) {
   /** @type {any} */
   let computation;
   try {
-    computation = analyzeWorkloads(input.workloadLines, catalogue);
+    computation = analyzeWorkloads(input.workloadLines, catalogue, {
+      meterlineDiscountPercent: input.meterlineDiscountPercent ?? env.METERLINE_DISCOUNT_PERCENT,
+      disabledLevers: input.disabledLevers ?? [],
+    });
   } catch (error) {
     if (error instanceof CostEngineError) {
       const candidate = /** @type {any} */ (error);
@@ -52,13 +63,24 @@ export async function createReport(input) {
           : Number.isInteger(candidate.details?.lineIndex)
             ? candidate.details.lineIndex
             : undefined;
+      let field =
+        lineIndex === undefined ? 'workloadLines' : `workloadLines.${lineIndex}.modelId`;
+      if (candidate.code === 'INVALID_OPTIONS') {
+        field = candidate.details?.field || 'options';
+      } else if (
+        candidate.code === 'INVALID_LINE' &&
+        lineIndex !== undefined &&
+        candidate.details?.field
+      ) {
+        field = `workloadLines.${lineIndex}.${candidate.details.field}`;
+      }
       throw new HttpError(
         422,
         ERROR_CODES.VALIDATION_FAILED,
         'One or more workload lines cannot be priced with the current catalogue.',
         [
           {
-            field: lineIndex === undefined ? 'workloadLines' : `workloadLines.${lineIndex}.modelId`,
+            field,
             message: candidate.message || 'Unknown model or invalid line values.',
           },
         ],
@@ -82,7 +104,18 @@ export async function createReport(input) {
     catalogue,
     catalogueCheckedAt,
     Array.from(usedKeys),
+    {
+      engineVersion: computation.engineVersion,
+      meterlineDiscountPercent: computation.meterlineDiscountPercent,
+      disabledLevers: computation.disabledLevers,
+    },
   );
+
+  const expiresAt = input.expiresInDays
+    ? new Date(
+        Date.now() + Math.min(input.expiresInDays, MAX_REPORT_EXPIRY_DAYS) * 86_400_000,
+      )
+    : null;
 
   /** @type {any} */
   let lastError;
@@ -99,6 +132,7 @@ export async function createReport(input) {
         meterlineDiscountPercent: decimal6(computation.meterlineDiscountPercent),
         pricingSnapshot: /** @type {Record<string, unknown>} */ (pricingSnapshot),
         resultsSnapshot: computation,
+        expiresAt,
         lines: input.workloadLines.map((line, sortOrder) => ({ ...line, sortOrder })),
       });
 
@@ -119,13 +153,82 @@ export async function createReport(input) {
 }
 
 /**
- * Public, privacy-safe report lookup.
+ * Public, privacy-safe report lookup. Revoked or expired links return 410 with
+ * a generic message (no distinction leaked about the withdrawal reason).
  * @param {string} publicId
+ * @param {{now?: Date}} [options]
  */
-export async function getPublicReport(publicId) {
+export async function getPublicReport(publicId, { now = new Date() } = {}) {
   const report = await findReportByPublicId(publicId);
   if (!report) {
     throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Report not found.');
   }
+  if (reportUnavailableReason(report, now)) {
+    throw new HttpError(
+      410,
+      ERROR_CODES.REPORT_UNAVAILABLE,
+      'This report link is no longer available.',
+    );
+  }
   return sanitizePublicReport(/** @type {any} */ (report));
+}
+
+/**
+ * @param {Record<string, any>|null|undefined} row
+ */
+function lifecycleResponse(row) {
+  if (!row) return null;
+  const expiresAt = row.expiresAt
+    ? row.expiresAt instanceof Date
+      ? row.expiresAt.toISOString()
+      : String(row.expiresAt)
+    : null;
+  const revokedAt = row.revokedAt
+    ? row.revokedAt instanceof Date
+      ? row.revokedAt.toISOString()
+      : String(row.revokedAt)
+    : null;
+  return { publicId: String(row.publicId), expiresAt, revokedAt };
+}
+
+/**
+ * Revoke a public report link. The stored calculation remains intact.
+ * @param {string} publicId
+ * @param {Date} [now]
+ */
+export async function revokePublicReport(publicId, now = new Date()) {
+  const row = await updateReportLifecycle(publicId, { revokedAt: now });
+  if (!row) {
+    throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Report not found.');
+  }
+  return lifecycleResponse(row);
+}
+
+/**
+ * Restore a previously revoked public report link.
+ * @param {string} publicId
+ */
+export async function restorePublicReport(publicId) {
+  const row = await updateReportLifecycle(publicId, { revokedAt: null });
+  if (!row) {
+    throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Report not found.');
+  }
+  return lifecycleResponse(row);
+}
+
+/**
+ * Set or renew an expiry for a public report link.
+ * @param {string} publicId
+ * @param {number} expiresInDays
+ * @param {Date} [now]
+ */
+export async function setPublicReportExpiry(publicId, expiresInDays, now = new Date()) {
+  const days = Math.min(Math.max(Math.trunc(expiresInDays), 1), MAX_REPORT_EXPIRY_DAYS);
+  const row = await updateReportLifecycle(publicId, {
+    expiresAt: new Date(now.getTime() + days * 86_400_000),
+  });
+  if (!row) {
+    throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Report not found.');
+  }
+  return lifecycleResponse(row);
 }

@@ -5,7 +5,7 @@
  * rely on `code` and, for per-line problems, `details.lineIndex`.
  */
 
-/** @typedef {'UNKNOWN_MODEL'|'INVALID_LINE'|'COST_RANGE'} CostEngineErrorCode */
+/** @typedef {'UNKNOWN_MODEL'|'INVALID_LINE'|'INVALID_OPTIONS'|'COST_RANGE'} CostEngineErrorCode */
 
 export class CostEngineError extends Error {
   /**

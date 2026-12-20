@@ -16,7 +16,13 @@ export { BudgetCheckFailedError, BudgetExhaustedError } from '../budgetService.j
  * Every collaborator is injectable for tests.
  * @param {{
  *   client?: {
- *     extractDraft: (description: string) => Promise<{ draft: object, usage?: { inputTokens?: number, outputTokens?: number } }>,
+ *     extractDraft: (
+ *       description: string,
+ *       hooks?: {
+ *         onUsage?: (usage: { inputTokens?: number, outputTokens?: number }) => Promise<void>|void,
+ *         beforeRepair?: () => Promise<void>|void,
+ *       },
+ *     ) => Promise<{ draft: object, usage?: { inputTokens?: number, outputTokens?: number } }>,
  *     isConfigured?: () => boolean,
  *     provider?: string,
  *     model?: string,
@@ -24,6 +30,7 @@ export { BudgetCheckFailedError, BudgetExhaustedError } from '../budgetService.j
  *   budget?: {
  *     assertBudgetAvailable: () => Promise<unknown>,
  *     recordUsage: (usage: object) => Promise<unknown>,
+ *     withBudgetLock?: <T>(task: () => Promise<T>) => Promise<T>,
  *   },
  * }} [options]
  */
@@ -46,17 +53,20 @@ export function createIntakeService({ client = llmClient, budget = budgetService
       await budget.assertBudgetAvailable();
 
       const result = await client.extractDraft(description, {
-        onUsage: (usage) =>
-          budget.recordUsage({
+        onUsage: async (usage) => {
+          await budget.recordUsage({
             provider: client.provider ?? 'openai',
             model: client.model ?? env.LLM_MODEL,
             inputTokens: usage?.inputTokens ?? 0,
             outputTokens: usage?.outputTokens ?? 0,
             endpoint: 'chat.completions',
-          }),
+          });
+        },
         // Each paid attempt is recorded above, so the budget is re-checked
         // before the repair attempt can spend again.
-        beforeRepair: () => budget.assertBudgetAvailable(),
+        beforeRepair: async () => {
+          await budget.assertBudgetAvailable();
+        },
       });
 
       return result.draft;

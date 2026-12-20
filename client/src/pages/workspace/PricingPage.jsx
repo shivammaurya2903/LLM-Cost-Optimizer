@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, RefreshCw, Search, Tags } from 'lucide-react';
+import { ArrowRight, ExternalLink, History, RefreshCw, Search, Tags } from 'lucide-react';
 
 import { PROVIDER_LABELS, PROVIDERS, MODEL_TIERS } from '@tokenpilot/shared';
 
@@ -16,6 +16,12 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card.jsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '../../components/ui/dialog.jsx';
 import { Input } from '../../components/ui/input.jsx';
 import {
   Select,
@@ -35,6 +41,7 @@ import {
 } from '../../components/ui/table.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { usePricing } from '../../hooks/usePricing.js';
+import { api } from '../../lib/api.js';
 import { formatDate, formatNumber } from '../../lib/format.js';
 
 const ALL = 'all';
@@ -44,6 +51,31 @@ const TIER_LABELS = {
   mid: 'Mid-tier',
   small: 'Small',
 };
+
+const CHANGE_FIELD_LABELS = {
+  inputUsdPer1m: 'Input $/1M',
+  outputUsdPer1m: 'Output $/1M',
+  cachedInputUsdPer1m: 'Cached input $/1M',
+  batchDiscountPercent: 'Batch discount',
+  supportsCaching: 'Caching supported',
+  supportsBatch: 'Batch supported',
+  isVerified: 'Verified',
+};
+
+const PRICE_FIELDS = new Set(['inputUsdPer1m', 'outputUsdPer1m', 'cachedInputUsdPer1m']);
+
+/**
+ * @param {string} field
+ * @param {unknown} value
+ * @returns {string}
+ */
+function formatChangeValue(field, value) {
+  if (value === null || value === undefined) return 'Not documented';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (PRICE_FIELDS.has(field)) return formatUnitPrice(/** @type {number} */ (value));
+  if (field === 'batchDiscountPercent') return `${value}%`;
+  return String(value);
+}
 
 /**
  * Formats a per-1M-token USD price without hiding meaningful decimals.
@@ -116,6 +148,32 @@ export default function PricingPage() {
   const [search, setSearch] = useState('');
   const [provider, setProvider] = useState(ALL);
   const [tier, setTier] = useState(ALL);
+  const [historyTarget, setHistoryTarget] = useState(/** @type {Record<string, any>|null} */ (null));
+  const [historyState, setHistoryState] = useState(
+    /** @type {{status: 'idle'|'loading'|'ready'|'error', data: any, error: string|null}} */ ({
+      status: 'idle',
+      data: null,
+      error: null,
+    }),
+  );
+
+  /**
+   * @param {Record<string, any>} model
+   */
+  async function openHistory(model) {
+    setHistoryTarget(model);
+    setHistoryState({ status: 'loading', data: null, error: null });
+    try {
+      const data = await api.getPricingHistory(model.provider, model.modelId);
+      setHistoryState({ status: 'ready', data, error: null });
+    } catch (error) {
+      setHistoryState({
+        status: 'error',
+        data: null,
+        error: error instanceof Error ? error.message : 'Could not load price history.',
+      });
+    }
+  }
 
   const providerCount = new Set(pricing.models.map((model) => model.provider)).size;
 
@@ -148,6 +206,9 @@ export default function PricingPage() {
   }
 
   const hasCatalogue = pricing.status === 'ready' && pricing.models.length > 0;
+  const meterlinePercent = pricing.meterlineDiscountPercent ?? 20;
+  const staleCount = pricing.freshness?.staleCount ?? 0;
+  const staleAfterDays = pricing.freshness?.staleAfterDays;
 
   return (
     <div className="space-y-6">
@@ -182,6 +243,17 @@ export default function PricingPage() {
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
             </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {hasCatalogue && staleCount > 0 ? (
+        <Alert variant="warning">
+          <AlertTitle>Some prices are stale</AlertTitle>
+          <AlertDescription>
+            {formatNumber(staleCount)} of {formatNumber(pricing.models.length)} active price
+            snapshots are older than {staleAfterDays ?? 'the configured'} days. They remain visible
+            for reproducibility, but verify the official source before relying on a new estimate.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -338,7 +410,7 @@ export default function PricingPage() {
                           <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                             {model.modelId}
                           </p>
-                          <div className="mt-1.5">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <Badge
                               variant={
                                 model.tier === 'flagship'
@@ -350,7 +422,23 @@ export default function PricingPage() {
                             >
                               {TIER_LABELS[model.tier] ?? model.tier}
                             </Badge>
+                            {model.isVerified !== undefined ? (
+                              <Badge variant={model.isVerified ? 'teal' : 'outline'}>
+                                {model.isVerified ? 'Verified' : 'Unverified'}
+                              </Badge>
+                            ) : null}
                           </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1.5 h-7 px-2 text-xs"
+                            onClick={() => openHistory(model)}
+                            aria-label={`View price history for ${model.displayName}`}
+                          >
+                            <History className="h-3.5 w-3.5" aria-hidden="true" />
+                            History
+                          </Button>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           <p className="text-sm text-foreground">
@@ -396,6 +484,25 @@ export default function PricingPage() {
                         </TableCell>
                         <TableCell className="hidden pr-5 text-muted-foreground xl:table-cell">
                           <time dateTime={model.dateChecked}>{formatDate(model.dateChecked)}</time>
+                          {model.freshness ? (
+                            <div className="mt-1">
+                              <Badge
+                                variant={
+                                  model.freshness.status === 'fresh'
+                                    ? 'success'
+                                    : model.freshness.status === 'stale'
+                                      ? 'warning'
+                                      : 'outline'
+                                }
+                              >
+                                {model.freshness.status === 'fresh'
+                                  ? 'Fresh'
+                                  : model.freshness.status === 'stale'
+                                    ? 'Stale'
+                                    : 'Unknown age'}
+                              </Badge>
+                            </div>
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -424,8 +531,12 @@ export default function PricingPage() {
                 every workload.
               </p>
               <p>
-                The 20% Meterline committed-capacity discount is an assignment assumption applied in
-                reports. It is not a listed provider price.
+                {meterlinePercent > 0
+                  ? `The ${meterlinePercent}% Meterline committed-capacity discount is a configurable scenario assumption applied in reports. It is not a listed provider price.`
+                  : 'The Meterline committed-capacity scenario is disabled in this deployment.'}
+                {' '}
+                Each active model carries its price-version id, verification flag and freshness
+                status; stale prices are flagged, never silently replaced.
               </p>
               <Button asChild variant="link" className="h-auto px-0">
                 <Link to="/app/new">
@@ -437,6 +548,128 @@ export default function PricingPage() {
           </Card>
         </>
       ) : null}
+
+      <Dialog
+        open={historyTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setHistoryTarget(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+          <DialogTitle>
+            Price history — {historyTarget?.displayName ?? historyTarget?.modelId ?? 'Model'}
+          </DialogTitle>
+          <DialogDescription>
+            Dated price versions are kept for reproducibility. Older versions are deactivated when a
+            newer version is recorded and remain available here for audit.
+          </DialogDescription>
+
+          {historyState.status === 'loading' ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Loading price history…
+            </p>
+          ) : null}
+
+          {historyState.status === 'error' ? (
+            <Alert variant="destructive">
+              <AlertTitle>Could not load price history</AlertTitle>
+              <AlertDescription>{historyState.error}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {historyState.status === 'ready' && historyState.data ? (
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Versions</h3>
+                <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="pl-3">Checked</TableHead>
+                        <TableHead>Effective</TableHead>
+                        <TableHead className="text-right">Input</TableHead>
+                        <TableHead className="text-right">Output</TableHead>
+                        <TableHead className="text-right">Cached</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(historyState.data.versions ?? []).map((version) => (
+                        <TableRow key={version.priceVersionId}>
+                          <TableCell className="pl-3">
+                            <time dateTime={version.dateChecked ?? undefined}>
+                              {formatDate(version.dateChecked)}
+                            </time>
+                          </TableCell>
+                          <TableCell>{formatDate(version.effectiveDate)}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatUnitPrice(version.inputUsdPer1m)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatUnitPrice(version.outputUsdPer1m)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatChangeValue('cachedInputUsdPer1m', version.cachedInputUsdPer1m)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1.5">
+                              <Badge variant={version.isActive ? 'success' : 'outline'}>
+                                {version.isActive ? 'Active' : 'Inactive'}
+                              </Badge>
+                              <Badge variant={version.isVerified ? 'teal' : 'outline'}>
+                                {version.isVerified ? 'Verified' : 'Unverified'}
+                              </Badge>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Recorded changes</h3>
+                {Array.isArray(historyState.data.changes) && historyState.data.changes.length > 0 ? (
+                  <ul className="mt-2 space-y-2">
+                    {historyState.data.changes.map((change, index) => (
+                      <li
+                        key={`${change.fromVersionId}-${change.toVersionId}-${index}`}
+                        className="rounded-md border border-border p-3 text-sm"
+                      >
+                        <p className="font-medium text-foreground">
+                          {formatDate(change.fromDateChecked)} → {formatDate(change.toDateChecked)}
+                        </p>
+                        <ul className="mt-1.5 space-y-1 text-xs leading-5 text-muted-foreground">
+                          {(change.changes ?? []).map((item) => (
+                            <li key={item.field}>
+                              <span className="font-medium text-foreground">
+                                {CHANGE_FIELD_LABELS[item.field] ?? item.field}:
+                              </span>{' '}
+                              {formatChangeValue(item.field, item.previous)} →{' '}
+                              {formatChangeValue(item.field, item.current)}
+                              {typeof item.percentChange === 'number' ? (
+                                <span className="ml-1">
+                                  ({item.percentChange > 0 ? '+' : ''}
+                                  {item.percentChange}%)
+                                </span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    No recorded changes between versions yet.
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

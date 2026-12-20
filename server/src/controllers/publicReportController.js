@@ -32,12 +32,19 @@ export async function getPublicReportPage(req, res) {
       }),
     );
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) {
+    if (error instanceof HttpError && (error.status === 404 || error.status === 410)) {
+      const status = error.status;
+      const title = status === 410 ? 'Report no longer available' : 'Report not found';
+      const detail =
+        status === 410
+          ? 'This report link has been withdrawn or has expired.'
+          : 'This report link is invalid or no longer available.';
       res
-        .status(404)
+        .status(status)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
         .send(
-          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report not found — TokenPilot</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui;background:#070b14;color:#cbd5e1;padding:48px;max-width:640px;margin:auto"><h1 style="color:#fff">Report not found</h1><p>${escapeHtml('This report link is invalid or no longer available.')}</p><p><a style="color:#2dd4bf" href="${escapeHtml(env.PUBLIC_APP_URL)}/workload">Analyze a workload</a></p></body></html>`,
+          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)} — TokenPilot</title><meta name="robots" content="noindex"></head><body style="font-family:system-ui;background:#070b14;color:#cbd5e1;padding:48px;max-width:640px;margin:auto"><h1 style="color:#fff">${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p><p><a style="color:#2dd4bf" href="${escapeHtml(env.PUBLIC_APP_URL)}/workload">Analyze a workload</a></p></body></html>`,
         );
       return;
     }

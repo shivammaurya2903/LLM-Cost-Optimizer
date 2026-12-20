@@ -66,7 +66,7 @@ const ABOUT_ROWS = [
   {
     term: 'Assumption',
     value:
-      'The 20% Meterline committed-capacity discount is an assignment assumption, not a provider price.',
+      'The Meterline committed-capacity discount is a configurable scenario assumption (default 20%), not a provider price.',
   },
 ];
 

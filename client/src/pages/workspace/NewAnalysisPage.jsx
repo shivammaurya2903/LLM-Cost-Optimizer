@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Check, Loader2, Plus, Trash2 } from 'lucide-react';
-import { LIMITS } from '@tokenpilot/shared';
+import { LIMITS, OPTIMIZATION_LEVERS } from '@tokenpilot/shared';
 
 import { PageHeader } from '../../components/common/page-header.jsx';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert.jsx';
 import { Button } from '../../components/ui/button.jsx';
 import { Card } from '../../components/ui/card.jsx';
+import { Input } from '../../components/ui/input.jsx';
 import {
   Dialog,
   DialogClose,
@@ -33,6 +34,19 @@ const SAVE_MESSAGES = {
   error: 'Could not save the draft in this browser',
   cleared: 'Draft cleared from this browser',
 };
+
+const LEVER_LABELS = {
+  routing: 'request routing',
+  downgrade: 'model downgrade',
+  caching: 'prompt caching',
+  batch: 'batch pricing',
+  meterline: 'Meterline scenario',
+};
+
+/** @returns {Record<string, boolean>} */
+function initialDisabledLevers() {
+  return Object.fromEntries(OPTIMIZATION_LEVERS.map((lever) => [lever, false]));
+}
 
 /**
  * Reads the saved draft once at mount. Falls back to one fresh line seeded from
@@ -113,6 +127,8 @@ export default function NewAnalysisPage() {
   const pricing = usePricing();
   const [bootstrap] = useState(readInitialState);
   const { preferences, lines: initialLines } = bootstrap;
+  const [meterlineOverride, setMeterlineOverride] = useState('');
+  const [disabledLevers, setDisabledLevers] = useState(initialDisabledLevers);
 
   const form = useForm({
     mode: 'onTouched',
@@ -307,8 +323,26 @@ export default function NewAnalysisPage() {
       return;
     }
 
+    /** @type {number|undefined} */
+    let meterlineValue;
+    if (meterlineOverride.trim() !== '') {
+      const parsed = Number(meterlineOverride);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+        setSubmitError('The Meterline scenario percent must be between 0 and 100.');
+        return;
+      }
+      meterlineValue = parsed;
+    }
+    const excludedLevers = OPTIMIZATION_LEVERS.filter((lever) => disabledLevers[lever]);
+
     try {
-      const response = await api.createReport({
+      /** @type {{
+       *   intakeSource: 'manual',
+       *   workloadLines: Array<Record<string, unknown>>,
+       *   meterlineDiscountPercent?: number,
+       *   disabledLevers?: string[],
+       * }} */
+      const payload = {
         intakeSource: 'manual',
         workloadLines: values.lines.map((line) => ({
           provider: line.provider,
@@ -321,7 +355,11 @@ export default function NewAnalysisPage() {
           repeatedPrefixShare: percentToShare(line.repeatedPrefixShare),
           batchEligibleShare: percentToShare(line.batchEligibleShare),
         })),
-      });
+      };
+      if (meterlineValue !== undefined) payload.meterlineDiscountPercent = meterlineValue;
+      if (excludedLevers.length > 0) payload.disabledLevers = excludedLevers;
+
+      const response = await api.createReport(payload);
 
       if (!response || typeof response.publicId !== 'string' || !response.publicId) {
         setSubmitError('The server returned no report link. Please try again.');
@@ -415,6 +453,74 @@ export default function NewAnalysisPage() {
                 {atLineLimit ? ' · maximum reached' : ''}
               </p>
             </div>
+
+            <Card className="p-5">
+              <details>
+                <summary className="cursor-pointer text-sm font-medium text-foreground">
+                  Optimization scenario options{' '}
+                  <span className="font-normal text-muted-foreground">(optional)</span>
+                </summary>
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="meterline-override"
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Meterline committed-capacity scenario (%)
+                    </label>
+                    <Input
+                      id="meterline-override"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      inputMode="decimal"
+                      placeholder={`Default (${pricing.meterlineDiscountPercent ?? 20}%)`}
+                      value={meterlineOverride}
+                      onChange={(event) => setMeterlineOverride(event.target.value)}
+                      disabled={submitting}
+                    />
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Defaults to the deployment scenario (
+                      {pricing.meterlineDiscountPercent ?? 20}%). Set 0 or disable below to exclude
+                      it. This is a scenario assumption, not a provider-wide discount.
+                    </p>
+                  </div>
+
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-foreground">
+                      Exclude optimization levers
+                    </legend>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {OPTIMIZATION_LEVERS.map((lever) => (
+                        <label
+                          key={lever}
+                          className="flex items-center gap-2 text-sm capitalize text-foreground"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(disabledLevers[lever])}
+                            onChange={(event) =>
+                              setDisabledLevers((prev) => ({
+                                ...prev,
+                                [lever]: event.target.checked,
+                              }))
+                            }
+                            disabled={submitting}
+                            className="h-4 w-4 rounded border-border"
+                          />
+                          Disable {LEVER_LABELS[lever] ?? lever}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Excluded levers contribute zero savings, and the report explains why. The
+                      server still performs all pricing and calculations.
+                    </p>
+                  </fieldset>
+                </div>
+              </details>
+            </Card>
 
             <Card className="p-5">
               <div className="space-y-4">

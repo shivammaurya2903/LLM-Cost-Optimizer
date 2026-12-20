@@ -76,6 +76,7 @@ function text(text, style = {}) {
 function buildCard(report) {
   const h = React.createElement;
   const level = report.thresholds?.level;
+  const meterlinePercent = Number(report.meterlineDiscountPercent ?? 20);
   const headline =
     level === 'limited' ? 'Limited optimization opportunity' : 'Estimated savings opportunity';
 
@@ -185,7 +186,9 @@ function buildCard(report) {
         },
       },
       text(
-        'Includes the 20% Meterline committed-capacity assignment assumption. Estimates, not guarantees.',
+        meterlinePercent > 0
+          ? `Includes the ${meterlinePercent}% Meterline committed-capacity assignment assumption. Estimates, not guarantees.`
+          : 'Meterline committed-capacity scenario disabled. Estimates, not guarantees.',
         { fontSize: '15px', color: '#64748b' },
       ),
       text('Estimates, not guarantees', { fontSize: '15px', color: '#64748b' }),

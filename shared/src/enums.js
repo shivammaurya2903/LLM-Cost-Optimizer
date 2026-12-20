@@ -88,11 +88,26 @@ export const INTAKE_SOURCES = /** @type {const} */ (['manual', 'llm_confirmed'])
 /** Model quality tiers used for routing and downgrade suggestions. */
 export const MODEL_TIERS = /** @type {const} */ (['flagship', 'mid', 'small']);
 
+/** Optimization levers supported by the deterministic pipeline. */
+export const OPTIMIZATION_LEVERS = /** @type {const} */ ([
+  'routing',
+  'downgrade',
+  'caching',
+  'batch',
+  'meterline',
+]);
+
+/** Capability constraints that can be required when routing a request. */
+export const MODEL_MODALITIES = /** @type {const} */ (['text', 'image', 'audio', 'video']);
+
 /** API error codes shared with the client for consistent UX. */
 export const ERROR_CODES = Object.freeze({
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   NOT_FOUND: 'NOT_FOUND',
   RATE_LIMITED: 'RATE_LIMITED',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  ADMIN_NOT_CONFIGURED: 'ADMIN_NOT_CONFIGURED',
+  REPORT_UNAVAILABLE: 'REPORT_UNAVAILABLE',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
   LLM_TIMEOUT: 'LLM_TIMEOUT',
   LLM_INVALID_RESPONSE: 'LLM_INVALID_RESPONSE',
@@ -113,5 +128,15 @@ export const LIMITS = Object.freeze({
   reportPayloadBytes: 100_000,
 });
 
-/** The assumed Meterline committed-capacity discount, in percent. */
+/**
+ * Default Meterline committed-capacity scenario discount, in percent.
+ * This is an assignment/product scenario assumption, never a provider-wide rate.
+ * Deployments and individual analyses can override it (0 disables the lever).
+ */
 export const METERLINE_DISCOUNT_PERCENT = 20;
+
+/** Maximum validity of a public report expiry, in days. */
+export const MAX_REPORT_EXPIRY_DAYS = 3650;
+
+/** Conservative freshness window for dated pricing snapshots, in days. */
+export const PRICING_STALE_AFTER_DAYS = 30;

@@ -6,6 +6,7 @@ import MarketingLayout from './components/layout/MarketingLayout.jsx';
 import WorkspaceLayout from './components/layout/WorkspaceLayout.jsx';
 import IntakePage from './pages/workspace/IntakePage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
+import ModelRouterPage from './pages/workspace/ModelRouterPage.jsx';
 import NewAnalysisPage from './pages/workspace/NewAnalysisPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import OverviewPage from './pages/workspace/OverviewPage.jsx';
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/app/new/describe" element={<IntakePage />} />
           <Route path="/app/review" element={<ReviewPage />} />
           <Route path="/app/reports" element={<ReportsPage />} />
+          <Route path="/app/router" element={<ModelRouterPage />} />
           <Route path="/app/pricing" element={<PricingPage />} />
           <Route path="/app/settings" element={<SettingsPage />} />
           <Route

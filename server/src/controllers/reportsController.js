@@ -2,19 +2,7 @@ import { ERROR_CODES, publicIdSchema } from '@tokenpilot/shared';
 
 import { HttpError } from '../lib/httpError.js';
 import { renderOgImage } from '../services/ogImage.js';
-import { getPublicCatalogue } from '../services/pricingService.js';
 import { createReport, getPublicReport } from '../services/reportService.js';
-
-/**
- * @param {import('express').Request} _req
- * @param {import('express').Response} res
- * @returns {Promise<void>}
- */
-export async function getPricing(_req, res) {
-  const data = await getPublicCatalogue();
-  res.setHeader('Cache-Control', 'public, max-age=60');
-  res.status(200).json(data);
-}
 
 /**
  * @param {import('express').Request} _req

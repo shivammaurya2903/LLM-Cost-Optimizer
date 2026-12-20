@@ -17,6 +17,12 @@ const envSchema = z.object({
   LLM_BASE_URL: z.url().default("https://api.openai.com/v1"),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default("gpt-4o-mini"),
+  // Default committed-capacity scenario used when a report does not override it.
+  METERLINE_DISCOUNT_PERCENT: z.coerce.number().min(0).max(100).default(20),
+  // Pricing snapshots older than this are flagged stale in the pricing API/UI.
+  PRICING_STALE_AFTER_DAYS: z.coerce.number().int().positive().default(30),
+  // Optional bearer token enabling narrow admin endpoints (pricing/lifecycle).
+  ADMIN_API_TOKEN: z.string().optional(),
   LLM_INPUT_USD_PER_1M: z.coerce.number().nonnegative().default(0.15),
   LLM_OUTPUT_USD_PER_1M: z.coerce.number().nonnegative().default(0.6),
   LLM_DAILY_BUDGET_USD: z.coerce.number().positive().default(5),

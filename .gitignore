@@ -17,3 +17,5 @@ Thumbs.db
 
 # Prisma generated client artifacts are re-generated
 server/node_modules/
+
+docs

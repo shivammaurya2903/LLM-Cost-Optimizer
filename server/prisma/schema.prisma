@@ -36,6 +36,8 @@ model Report {
   meterlineDiscountPercent Decimal         @default(20) @map("meterline_discount_percent") @db.Decimal(5, 2)
   pricingSnapshot          Json            @map("pricing_snapshot")
   resultsSnapshot          Json            @map("results_snapshot")
+  expiresAt                DateTime?       @map("expires_at")
+  revokedAt                DateTime?       @map("revoked_at")
   createdAt                DateTime        @default(now()) @map("created_at")
   updatedAt                DateTime        @updatedAt @map("updated_at")
 
@@ -119,6 +121,7 @@ model PriceVersion {
   dateChecked           DateTime  @map("date_checked") @db.Date
   effectiveDate         DateTime? @map("effective_date") @db.Date
   isActive              Boolean   @default(true) @map("is_active")
+  isVerified            Boolean   @default(false) @map("is_verified")
   createdAt             DateTime  @default(now()) @map("created_at")
 
   @@unique([provider, modelId, dateChecked])
@@ -128,15 +131,21 @@ model PriceVersion {
 }
 
 model ModelTier {
-  id            BigInt   @id @default(autoincrement())
-  provider      String   @db.VarChar(32)
-  modelId       String   @map("model_id") @db.VarChar(64)
-  displayName   String   @map("display_name") @db.VarChar(120)
-  tier          String   @db.VarChar(16)
-  contextWindow Int?     @map("context_window")
-  qualityNotes  String?  @map("quality_notes") @db.Text
-  evidenceUrl   String?  @map("evidence_url") @db.VarChar(500)
-  createdAt     DateTime @default(now()) @map("created_at")
+  id                       BigInt   @id @default(autoincrement())
+  provider                 String   @db.VarChar(32)
+  modelId                  String   @map("model_id") @db.VarChar(64)
+  displayName              String   @map("display_name") @db.VarChar(120)
+  tier                     String   @db.VarChar(16)
+  contextWindow            Int?     @map("context_window")
+  supportsStreaming        Boolean? @map("supports_streaming")
+  supportsTools            Boolean? @map("supports_tools")
+  supportsStructuredOutput Boolean? @map("supports_structured_output")
+  inputModalities          String?  @map("input_modalities") @db.VarChar(64)
+  outputModalities         String?  @map("output_modalities") @db.VarChar(64)
+  maxOutputTokens          Int?     @map("max_output_tokens")
+  qualityNotes             String?  @map("quality_notes") @db.Text
+  evidenceUrl              String?  @map("evidence_url") @db.VarChar(500)
+  createdAt                DateTime @default(now()) @map("created_at")
 
   @@unique([provider, modelId])
   @@index([tier])

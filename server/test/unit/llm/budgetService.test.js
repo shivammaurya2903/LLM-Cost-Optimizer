@@ -118,9 +118,9 @@ describe('LLM budget service', () => {
     const { service } = setup();
     const order = [];
     /** @type {() => void} */
-    let release;
+    let release = () => {};
     const gate = new Promise((resolve) => {
-      release = resolve;
+      release = () => resolve(undefined);
     });
 
     const first = service.withBudgetLock(async () => {

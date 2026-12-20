@@ -50,12 +50,18 @@ export function renderPublicReportPage(report, urls) {
     report.pricingCheckedAt || 'date unavailable'
   }. Estimates, not guarantees.`;
 
+  const meterlinePercent = Number(report.meterlineDiscountPercent ?? 20);
   const leverLabels = {
     routing: 'Intelligent routing',
     downgrade: 'Model downgrade',
     caching: 'Prompt caching',
     batch: 'Batch processing',
-    meterline: 'Meterline 20% assumption',
+    meterline:
+      meterlinePercent === 20
+        ? 'Meterline 20% assumption'
+        : meterlinePercent > 0
+          ? `Meterline ${meterlinePercent}% assumption`
+          : 'Meterline scenario disabled',
   };
 
   const leverRows = Object.entries(leverLabels)

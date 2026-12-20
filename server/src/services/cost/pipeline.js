@@ -15,7 +15,7 @@
  * batch savings are computed on the remaining batch portion at standard prices.
  */
 
-import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared';
+import { METERLINE_DISCOUNT_PERCENT, OPTIMIZATION_LEVERS } from '@tokenpilot/shared';
 
 import { computeBaseline } from './baseline.js';
 import {
@@ -29,6 +29,67 @@ import { percentOfNano, toFiniteNumber, tokenCostNano, MAX_MONTHLY_TOKENS_PER_LI
 import { ROUTING_ASSUMPTION_NOTE, routingSharePercent } from './routingMatrix.js';
 
 export { CostEngineError };
+
+/** Version identifier recorded in report snapshots for calculation provenance. */
+export const ENGINE_VERSION = 'cost-engine-2';
+
+/**
+ * Validate and normalise analysis options. Every option is explicit and
+ * deterministic: the Meterline committed-capacity scenario defaults to the
+ * shared assumption, and any lever can be disabled by the caller.
+ *
+ * @param {{
+ *   meterlineDiscountPercent?: number|string,
+ *   disabledLevers?: string[],
+ * }} [options]
+ * @returns {{meterlineDiscountPercent: number, disabledLevers: string[], disabled: Set<string>}}
+ */
+export function normalizeEngineOptions(options = {}) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new CostEngineError(
+      'INVALID_OPTIONS',
+      'Analysis options must be an object.',
+      { field: 'options' },
+    );
+  }
+
+  const rawPercent =
+    options.meterlineDiscountPercent === undefined
+      ? METERLINE_DISCOUNT_PERCENT
+      : Number(options.meterlineDiscountPercent);
+  if (!Number.isFinite(rawPercent) || rawPercent < 0 || rawPercent > 100) {
+    throw new CostEngineError(
+      'INVALID_OPTIONS',
+      'meterlineDiscountPercent must be a number between 0 and 100.',
+      { field: 'meterlineDiscountPercent', value: options.meterlineDiscountPercent },
+    );
+  }
+
+  const rawDisabled = options.disabledLevers === undefined ? [] : options.disabledLevers;
+  if (!Array.isArray(rawDisabled)) {
+    throw new CostEngineError(
+      'INVALID_OPTIONS',
+      'disabledLevers must be an array of optimization lever names.',
+      { field: 'disabledLevers' },
+    );
+  }
+  for (const lever of rawDisabled) {
+    if (!/** @type {readonly string[]} */ (OPTIMIZATION_LEVERS).includes(lever)) {
+      throw new CostEngineError(
+        'INVALID_OPTIONS',
+        `Unknown optimization lever "${String(lever)}".`,
+        { field: 'disabledLevers', value: lever },
+      );
+    }
+  }
+
+  const disabledLevers = Array.from(new Set(rawDisabled));
+  return {
+    meterlineDiscountPercent: rawPercent,
+    disabledLevers,
+    disabled: new Set(disabledLevers),
+  };
+}
 
 /**
  * @typedef {Object} WorkloadLine
@@ -87,6 +148,7 @@ export { CostEngineError };
  * @property {AlternativeModelCost|null} alternativeModel
  * @property {string[]} assumptions
  * @property {string} pricingCheckedAt
+ * @property {number} meterlineDiscountPercent effective scenario percent (0 when disabled)
  */
 
 /**
@@ -290,12 +352,15 @@ function formatFractionPercent(fraction) {
  * @param {WorkloadLine} line
  * @param {import('./catalogue.js').CatalogueSource} models active, priced catalogue
  * @param {number} [index] zero-based line index used in error details
+ * @param {{meterlineDiscountPercent?: number|string, disabledLevers?: string[]}} [options]
  * @returns {LineAnalysis} all monetary fields are integer nano-USD
  * @throws {CostEngineError} `UNKNOWN_MODEL` when provider/model is absent from
  *   the catalogue; `INVALID_LINE` for invalid line values or catalogue pricing
  */
-export function analyzeLine(line, models, index = 0) {
+export function analyzeLine(line, models, index = 0, options = {}) {
   assertLine(line, index);
+  const engineOptions = normalizeEngineOptions(options);
+  const disabled = engineOptions.disabled;
 
   const monthlyTokenVolume =
     line.requestsPerMonth * (line.inputTokensPerRequest + line.outputTokensPerRequest);
@@ -356,7 +421,9 @@ export function analyzeLine(line, models, index = 0) {
     selected.tier === 'small' ||
     (smallModel !== null && smallModel.modelId === selected.modelId);
 
-  if (routingPercent <= 0) {
+  if (disabled.has('routing')) {
+    routingReason = 'Request routing is disabled for this analysis.';
+  } else if (routingPercent <= 0) {
     routingReason =
       `The routing heuristic assigns 0% of ${line.taskType} requests at ` +
       `"${line.qualityRequirement}" quality to a small model.`;
@@ -385,7 +452,9 @@ export function analyzeLine(line, models, index = 0) {
   /** @type {string} */
   let downgradeReason;
 
-  if (selected.tier === 'flagship') {
+  if (disabled.has('downgrade')) {
+    downgradeReason = 'Model downgrade is disabled for this analysis.';
+  } else if (selected.tier === 'flagship') {
     downgradeTarget = midModel || smallModel;
     assertModelPricing(downgradeTarget, index);
     if (downgradeTarget) {
@@ -435,32 +504,39 @@ export function analyzeLine(line, models, index = 0) {
 
   // --------------------------------------------------------------- caching
   let cachingSavingsNano = 0;
-  for (const portion of portions) {
-    cachingSavingsNano += cachingSavingsForPortion(
-      line,
-      portion.model,
-      portion.share,
-      batchShare,
-      repeatedPrefixShare,
-    );
+  if (!disabled.has('caching')) {
+    for (const portion of portions) {
+      cachingSavingsNano += cachingSavingsForPortion(
+        line,
+        portion.model,
+        portion.share,
+        batchShare,
+        repeatedPrefixShare,
+      );
+    }
   }
   const costAfterCaching = costAfterDowngrade - cachingSavingsNano;
 
   // ----------------------------------------------------------------- batch
   let batchSavingsNano = 0;
-  for (const portion of portions) {
-    batchSavingsNano += batchSavingsForPortion(
-      line,
-      portion.model,
-      portion.share,
-      batchShare,
-    );
+  if (!disabled.has('batch')) {
+    for (const portion of portions) {
+      batchSavingsNano += batchSavingsForPortion(
+        line,
+        portion.model,
+        portion.share,
+        batchShare,
+      );
+    }
   }
   const costAfterBatch = costAfterCaching - batchSavingsNano;
 
   // -------------------------------------------------------------- meterline
+  const effectiveMeterlinePercent = disabled.has('meterline')
+    ? 0
+    : engineOptions.meterlineDiscountPercent;
   const residualBeforeMeterlineNano = costAfterBatch;
-  const meterlineNano = percentOfNano(residualBeforeMeterlineNano, METERLINE_DISCOUNT_PERCENT);
+  const meterlineNano = percentOfNano(residualBeforeMeterlineNano, effectiveMeterlinePercent);
   const optimizedCostNano = residualBeforeMeterlineNano - meterlineNano;
 
   // ----------------------------------------------------------- eligibility
@@ -470,7 +546,12 @@ export function analyzeLine(line, models, index = 0) {
   /** @type {LeverEligibility} */
   let caching;
   const cacheCapable = portions.filter((portion) => cachedPriceOf(portion.model) !== null);
-  if (repeatedPrefixShare <= 0) {
+  if (disabled.has('caching')) {
+    caching = {
+      eligible: false,
+      reason: 'Cached-input pricing is disabled for this analysis.',
+    };
+  } else if (repeatedPrefixShare <= 0) {
     caching = {
       eligible: false,
       reason:
@@ -511,7 +592,12 @@ export function analyzeLine(line, models, index = 0) {
   /** @type {LeverEligibility} */
   let batch;
   const batchCapable = portions.filter((portion) => batchDiscountOf(portion.model) > 0);
-  if (batchShare <= 0) {
+  if (disabled.has('batch')) {
+    batch = {
+      eligible: false,
+      reason: 'Batch pricing is disabled for this analysis.',
+    };
+  } else if (batchShare <= 0) {
     batch = {
       eligible: false,
       reason: 'Batch-eligible share is 0, so no requests can qualify for batch pricing.',
@@ -569,8 +655,10 @@ export function analyzeLine(line, models, index = 0) {
       'premiums, storage fees and TTL misses are not modelled.',
     'Batch savings assume the documented batch discount applies to both input and output ' +
       'tokens.',
-    `The ${METERLINE_DISCOUNT_PERCENT}% Meterline committed-capacity discount is an ` +
-      'assignment assumption, not a provider-wide rate or a guarantee.',
+    effectiveMeterlinePercent > 0
+      ? `The ${effectiveMeterlinePercent}% Meterline committed-capacity discount is an ` +
+        'assignment assumption, not a provider-wide rate or a guarantee.'
+      : 'The Meterline committed-capacity scenario is disabled for this analysis.',
     `Prices come from the active catalogue snapshot checked ` +
       `${pricingCheckedAt || 'undated'}; savings are estimates, not quotes.`,
   ];
@@ -606,5 +694,6 @@ export function analyzeLine(line, models, index = 0) {
     alternativeModel,
     assumptions,
     pricingCheckedAt,
+    meterlineDiscountPercent: effectiveMeterlinePercent,
   };
 }

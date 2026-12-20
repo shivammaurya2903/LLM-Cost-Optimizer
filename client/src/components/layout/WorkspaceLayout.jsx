@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { FileText, LayoutDashboard, Menu, Plus, Settings, Tags } from 'lucide-react';
+import { FileText, LayoutDashboard, Menu, Plus, Route, Settings, Tags } from 'lucide-react';
 
 import { Logo } from '../brand/logo.jsx';
 import { Button } from '../ui/button.jsx';
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { label: 'Overview', to: '/app', icon: LayoutDashboard, end: true },
   { label: 'New Analysis', to: '/app/new', icon: Plus },
   { label: 'Reports', to: '/app/reports', icon: FileText },
+  { label: 'Model Router', to: '/app/router', icon: Route },
   { label: 'Pricing', to: '/app/pricing', icon: Tags },
 ];
 
@@ -19,6 +20,7 @@ const PAGE_LABELS = {
   '/app/new/describe': 'Plain-English intake',
   '/app/review': 'Review extraction',
   '/app/reports': 'Reports',
+  '/app/router': 'Model router',
   '/app/pricing': 'Pricing',
   '/app/settings': 'Settings',
 };
@@ -71,8 +73,8 @@ function WorkspaceSidebarFooter({ onNavigate = () => {} }) {
       <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3">
         <p className="text-xs font-medium text-foreground">Estimates, not guarantees</p>
         <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-          Modeled from dated official prices. The 20% Meterline discount is an assignment
-          assumption.
+          Modeled from dated official prices. The Meterline committed-capacity scenario
+          (default 20%) is an assignment assumption, not a provider-wide discount.
         </p>
         <Link
           to="/"

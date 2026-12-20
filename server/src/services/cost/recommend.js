@@ -254,6 +254,10 @@ function money(usd) {
  * @returns {string}
  */
 export function buildExplanation(result) {
+  const meterlinePercent =
+    typeof result.meterlineDiscountPercent === 'number'
+      ? result.meterlineDiscountPercent
+      : METERLINE_DISCOUNT_PERCENT;
   const baseline = nanoToUsd(result.baselineCostNano);
   const optimized = nanoToUsd(result.optimizedCostNano);
   const savings = nanoToUsd(result.baselineCostNano - result.optimizedCostNano);
@@ -272,7 +276,9 @@ export function buildExplanation(result) {
       `downgrade ${money(nanoToUsd(result.levers.downgradeNano))}, ` +
       `cached input ${money(nanoToUsd(result.levers.cachingNano))}, ` +
       `batch ${money(nanoToUsd(result.levers.batchNano))}, ` +
-      `Meterline ${METERLINE_DISCOUNT_PERCENT}% assumption ` +
+      (meterlinePercent > 0
+        ? `Meterline ${meterlinePercent}% assumption `
+        : 'Meterline scenario disabled ') +
       `${money(nanoToUsd(result.levers.meterlineNano))}.`,
   ];
 
@@ -380,15 +386,25 @@ export function latestPricingCheckedAt(lineResults) {
  */
 export function buildAssumptions(lineResults, pricingCheckedAt) {
   const uniqueAssumptions = new Set();
+  const meterlinePercent =
+    typeof lineResults[0]?.meterlineDiscountPercent === 'number'
+      ? lineResults[0].meterlineDiscountPercent
+      : METERLINE_DISCOUNT_PERCENT;
 
   uniqueAssumptions.add(
     'Routing and downgrade use deterministic product-assumption heuristics, not measured ' +
       'routing outcomes.',
   );
-  uniqueAssumptions.add(
-    `The ${METERLINE_DISCOUNT_PERCENT}% Meterline committed-capacity discount is an ` +
-      'assignment assumption, not a provider-wide rate or a guarantee.',
-  );
+  if (meterlinePercent > 0) {
+    uniqueAssumptions.add(
+      `The ${meterlinePercent}% Meterline committed-capacity discount is an ` +
+        'assignment assumption, not a provider-wide rate or a guarantee.',
+    );
+  } else {
+    uniqueAssumptions.add(
+      'The Meterline committed-capacity scenario is disabled for this analysis.',
+    );
+  }
 
   if (lineResults.some((result) => result.eligibility.caching.eligible)) {
     uniqueAssumptions.add(
@@ -431,6 +447,7 @@ export function buildAssumptions(lineResults, pricingCheckedAt) {
  * contract (USD numbers, options, thresholds, per-line detail).
  *
  * @param {LineAnalysis[]} lineResults
+ * @param {{disabledLevers?: string[]}} [config]
  * @returns {{
  *   baselineNano: number,
  *   optimizedNano: number,
@@ -448,10 +465,19 @@ export function buildAssumptions(lineResults, pricingCheckedAt) {
  *   lines: ReturnType<typeof formatLineResult>[],
  *   pricingCheckedAt: string,
  *   assumptions: string[],
+ *   meterlineDiscountPercent: number,
+ *   disabledLevers: string[],
  * }}
  */
-export function buildRecommendation(lineResults) {
+export function buildRecommendation(lineResults, config = {}) {
   const totals = aggregateLineResults(lineResults);
+  const meterlinePercent =
+    typeof lineResults[0]?.meterlineDiscountPercent === 'number'
+      ? lineResults[0].meterlineDiscountPercent
+      : METERLINE_DISCOUNT_PERCENT;
+  const disabledLevers = Array.isArray(config.disabledLevers)
+    ? Array.from(new Set(config.disabledLevers))
+    : [];
   const baselineMonthlyCost = nanoToUsd(totals.baselineNano);
   const optimizedMonthlyCost = nanoToUsd(totals.optimizedNano);
   const monthlySavings = nanoToUsd(totals.savingsNano);
@@ -494,5 +520,7 @@ export function buildRecommendation(lineResults) {
     lines: lineResults.map((result, index) => formatLineResult(result, index)),
     pricingCheckedAt,
     assumptions: buildAssumptions(lineResults, pricingCheckedAt),
+    meterlineDiscountPercent: meterlinePercent,
+    disabledLevers,
   };
 }

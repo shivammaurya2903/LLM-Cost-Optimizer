@@ -14,6 +14,7 @@ import { prisma } from '../lib/prisma.js';
  *   meterlineDiscountPercent: string,
  *   pricingSnapshot: Record<string, unknown>,
  *   resultsSnapshot: Record<string, unknown>,
+ *   expiresAt?: Date|null,
  *   lines: Array<{
  *     sortOrder: number,
  *     provider: string,
@@ -43,6 +44,7 @@ export async function createReportWithLines(data) {
         meterlineDiscountPercent: data.meterlineDiscountPercent,
         pricingSnapshot: /** @type {any} */ (data.pricingSnapshot),
         resultsSnapshot: /** @type {any} */ (data.resultsSnapshot),
+        expiresAt: data.expiresAt ?? null,
       },
     });
 
@@ -73,4 +75,23 @@ export async function createReportWithLines(data) {
  */
 export async function findReportByPublicId(publicId) {
   return prisma.report.findUnique({ where: { publicId } });
+}
+
+/**
+ * Update lifecycle fields (revocation/expiry) for a report without touching
+ * calculation snapshots. Returns null when the report does not exist.
+ * @param {string} publicId
+ * @param {{revokedAt?: Date|null, expiresAt?: Date|null}} data
+ */
+export async function updateReportLifecycle(publicId, data) {
+  try {
+    return await prisma.report.update({
+      where: { publicId },
+      data,
+      select: { publicId: true, revokedAt: true, expiresAt: true },
+    });
+  } catch (error) {
+    if (/** @type {any} */ (error)?.code === 'P2025') return null;
+    throw error;
+  }
 }
