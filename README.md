@@ -6,13 +6,14 @@ contributions, and privacy-safe shareable reports. Compare dated, versioned prov
 get an explainable, eligibility-first model routing recommendation.
 
 > **Status (2026-12-20):** MVP + foundation/pricing-intelligence/routing upgrade implemented and
-> tested locally, including the DB-gated integration suite against a dedicated `tokenpilot_test`
-> schema. **Not deployed yet.** CI workflow exists but has not executed on GitHub.
-> Local dev MySQL migration + seed were applied on 2026-12-20. The large later-phase modules
-> (LLM gateway, real-time observability, prompt lab, benchmarking, org budgets/policies,
+> tested locally. **Database layer migrated from MySQL to PostgreSQL** (Render managed PostgreSQL
+> compatible) using Prisma 6 + `@prisma/adapter-pg` (`pg`); migrations, seed and the integration
+> suite were verified against a temporary local PostgreSQL instance. **Not deployed yet.** CI
+> workflow (PostgreSQL 16 service) exists but has not executed on GitHub. The large later-phase
+> modules (LLM gateway, real-time observability, prompt lab, benchmarking, org budgets/policies,
 > forecasting, enterprise auth/tenancy) are **not implemented** and are documented as planned.
 > See [FINAL_UPGRADE_REPORT.md](./docs/FINAL_UPGRADE_REPORT.md) and
-> [IMPLEMENTATION_PROGRESS.md](./docs/IMPLEMENTATION_PROGRESS.md) for exact evidence.
+> [IMPLEMENTATION_PROGRESS.md](./docs/IMPLEMENTATION_PROGRESS.md) for historical evidence.
 
 ## Features
 
@@ -43,8 +44,9 @@ get an explainable, eligibility-first model routing recommendation.
 
 ## Stack
 
-React 19 + Vite 8 + Tailwind CSS 4 + Recharts (JavaScript only) · Node.js + Express 5 · MySQL 8 +
-Prisma 6 · Zod 4 · Vitest + React Testing Library + Supertest · Resend · GitHub Actions.
+React 19 + Vite 8 + Tailwind CSS 4 + Recharts (JavaScript only) · Node.js + Express 5 ·
+PostgreSQL 14+ (Render managed PostgreSQL) + Prisma 6 + `@prisma/adapter-pg` / `pg` · Zod 4 ·
+Vitest + React Testing Library + Supertest · Resend · GitHub Actions.
 
 ## Layout
 
@@ -60,18 +62,64 @@ docs/     Audit, architecture, pricing/routing engines, API, database, security,
 
 ## Local setup
 
+Prerequisites: Node.js >= 20.19 and a local PostgreSQL 14+ server (database encoding **UTF8**;
+Render's managed PostgreSQL is UTF8 by default). Create databases and set a single PostgreSQL
+`DATABASE_URL` (plus an optional `TEST_DATABASE_URL` for integration tests). MySQL is no longer used.
+
+```sql
+-- Example local PostgreSQL setup (run as a superuser/owner; adjust names/passwords):
+CREATE USER tokenpilot WITH PASSWORD 'CHANGE_ME';
+CREATE DATABASE tokenpilot OWNER tokenpilot ENCODING 'UTF8' TEMPLATE template0;
+CREATE DATABASE tokenpilot_test OWNER tokenpilot ENCODING 'UTF8' TEMPLATE template0;
+```
+
 1. `npm install`
-2. Copy `server/.env.example` to `server/.env` and fill `DATABASE_URL` / `TEST_DATABASE_URL`
-   (dedicated MySQL user; `tokenpilot` and `tokenpilot_test` schemas). Add `LLM_API_KEY` for the
-   plain-English intake. Resend and `ADMIN_API_TOKEN` are optional locally; without the admin
-   token admin endpoints return 503. New optional tuning: `METERLINE_DISCOUNT_PERCENT` (default
-   20), `PRICING_STALE_AFTER_DAYS` (default 30).
+2. Copy `server/.env.example` to `server/.env` and set:
+   - `DATABASE_URL="postgresql://tokenpilot:CHANGE_ME@127.0.0.1:5432/tokenpilot"`
+   - `TEST_DATABASE_URL="postgresql://tokenpilot:CHANGE_ME@127.0.0.1:5432/tokenpilot_test"` (optional)
+   - Add `LLM_API_KEY` for plain-English intake. Resend/`ADMIN_API_TOKEN` are optional locally.
+   - The app reads a single `DATABASE_URL`; `DB_HOST/DB_USER/...` from the old MySQL setup are no
+     longer used. In production (`NODE_ENV=production` or `RENDER=true`), TLS is enabled
+     automatically (`sslmode=require`; certificates remain verified).
 3. Copy `client/.env.example` to `client/.env`.
-4. `npm run db:generate && npm run db:migrate && npm run db:seed`
-5. Optional integration verification: create a dedicated schema (e.g. `tokenpilot_test`), apply
-   migrations and seed against it with `DATABASE_URL` set to that schema, export
-   `TEST_DATABASE_URL` to that schema, then run `npm run test:integration -w server`.
-6. `npm run dev` (API :5000, web :5173; the web dev server proxies `/api` and `/r` to the API)
+4. Generate Prisma client and apply PostgreSQL migrations + seed:
+   `npm run db:generate && npm run db:deploy && npm run db:seed`
+   (use `npm run db:migrate` only for local development migrations).
+5. Optional integration verification: point `TEST_DATABASE_URL` at `tokenpilot_test`, then run:
+   ```bash
+   DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy
+   DATABASE_URL="$TEST_DATABASE_URL" npm run db:seed
+   TEST_DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -w server
+   ```
+6. `npm run dev` (API :5000, web :5173; the web dev server proxies `/api` and `/r/` to the API)
+
+### Deploying the API + database on Render
+
+1. Create a **Render PostgreSQL** instance (same region as the web service) and copy its
+   **Internal Database URL** (`postgresql://...`) into the web service's `DATABASE_URL`.
+2. Create a Render **Web Service** from this repository:
+   - Runtime: Node (Node 22+), root directory: repository root.
+   - **Build Command:**
+     ```bash
+     npm ci && npm run db:generate && npm run db:deploy && npm run db:seed
+     ```
+   - **Start Command:**
+     ```bash
+     npm run start -w server
+     ```
+   - Health check path: `/api/health/ready` (liveness: `/api/health`).
+   - Environment: `NODE_ENV=production`, `DATABASE_URL`, `CLIENT_ORIGINS`, `PUBLIC_API_URL`,
+     `PUBLIC_APP_URL`, LLM intake vars (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, matching
+     `LLM_INPUT_USD_PER_1M`/`LLM_OUTPUT_USD_PER_1M`, `LLM_DAILY_BUDGET_USD<=5`), and optional
+     Resend/admin vars. Render sets `RENDER=true`, so migrations/runtime use TLS via
+     `sslmode=require`; keep the service at one instance while rate limits/budget lock are in-memory.
+   - The migrations are additive and the seed is idempotent (17 catalogue rows); re-running the
+     Build Command on later deploys is safe. If you prefer migrations separate from every build,
+     run `npm run db:deploy && npm run db:seed` once in the Render shell and keep
+     `npm ci && npm run db:generate` in Build Command.
+3. Deploy the SPA separately (e.g. Vercel, root `client/`) with `VITE_API_BASE_URL=https://<render-api-host>`
+   and add the frontend origin to `CLIENT_ORIGINS`. If Render also builds the frontend, add
+   `&& npm run build` to the Build Command.
 
 ## Quality commands
 

@@ -21,22 +21,23 @@ jobs:
     timeout-minutes: 20
 
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:16
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: tokenpilot_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tokenpilot_test
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-cmd="pg_isready -U postgres -d tokenpilot_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
 
     env:
-      DATABASE_URL: 'mysql://root:root@127.0.0.1:3306/tokenpilot_test'
-      TEST_DATABASE_URL: 'mysql://root:root@127.0.0.1:3306/tokenpilot_test'
+      DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/tokenpilot_test'
+      TEST_DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/tokenpilot_test'
       CLIENT_ORIGINS: 'http://localhost:5173'
       LLM_API_KEY: ''
       RESEND_API_KEY: ''
@@ -60,7 +61,7 @@ jobs:
         run: npm run db:generate
 
       - name: Apply database migrations
-        run: npx prisma migrate deploy --schema server/prisma/schema.prisma
+        run: npm run db:deploy
 
       - name: Seed pricing catalogue
         run: npm run db:seed

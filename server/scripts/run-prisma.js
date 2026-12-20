@@ -1,47 +1,38 @@
 /**
- * Runs any Prisma CLI command with the project's environment contract.
- *
- * Local development stores credentials as DB_HOST/DB_USER/DB_PASSWORD/DB_NAME;
- * Prisma CLI only reads DATABASE_URL. This wrapper derives DATABASE_URL when it
- * is missing and then delegates to the real CLI, so `npm run db:*` behaves the
- * same locally and in CI (where DATABASE_URL is already set).
- *
- * Usage: node scripts/run-prisma.js <prisma args...>
+ * Deprecated: package scripts now invoke the Prisma CLI directly
+ * (`prisma generate`, `prisma migrate deploy`) with a single PostgreSQL
+ * DATABASE_URL. This module remains as a safe, spawn-free URL checker for
+ * manual debugging; it never prints credentials or runs child processes.
  */
 import 'dotenv/config';
 
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import {
+  assertPostgresUrl,
+  shouldUseDatabaseSsl,
+  withProductionSsl,
+} from '../src/lib/databaseUrl.js';
 
-import { ensureDatabaseUrl } from '../src/lib/databaseUrl.js';
-
-const require = createRequire(import.meta.url);
-
-const databaseUrl = ensureDatabaseUrl(process.env);
-if (!databaseUrl) {
-  console.error(
-    'Database connection is not configured. Set DATABASE_URL or DB_HOST/DB_USER/DB_NAME in server/.env.',
-  );
-  process.exit(1);
+/**
+ * @param {Record<string, string|undefined>} [environment]
+ * @returns {string}
+ */
+export function resolvePrismaCliUrl(environment = process.env) {
+  const raw = assertPostgresUrl(environment.DATABASE_URL);
+  return withProductionSsl(raw, { requireSsl: shouldUseDatabaseSsl(environment) });
 }
 
-const prismaPackage = require.resolve('prisma/package.json');
-const cliPath = join(dirname(prismaPackage), 'build', 'index.js');
-if (!existsSync(cliPath)) {
-  console.error(`Prisma CLI entry point not found at ${cliPath}.`);
-  process.exit(1);
+if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/run-prisma.js')) {
+  try {
+    const url = resolvePrismaCliUrl();
+    const hasSsl = new URL(url).searchParams.has('sslmode');
+    console.log(
+      `DATABASE_URL is a valid PostgreSQL URL${hasSsl ? ' with SSL configured' : ' (local/non-SSL)'}. ` +
+        'Run npm run db:generate, npm run db:deploy, or npm run db:seed directly.',
+    );
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : 'DATABASE_URL is not configured correctly.',
+    );
+    process.exitCode = 1;
+  }
 }
-
-const result = spawnSync(process.execPath, [cliPath, ...process.argv.slice(2)], {
-  stdio: 'inherit',
-  env: process.env,
-});
-
-if (result.error) {
-  console.error(`Failed to start the Prisma CLI: ${result.error.message}`);
-  process.exit(1);
-}
-
-process.exit(result.status ?? 1);

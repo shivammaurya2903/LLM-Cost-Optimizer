@@ -1,13 +1,19 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 import { env } from '../config/env.js';
+import { toPgPoolConfig } from './databaseUrl.js';
 
 /**
- * Tests point at the dedicated test schema; production and development use
- * DATABASE_URL. Prisma parameterizes every query.
+ * Tests point at the dedicated test database; production and development use
+ * DATABASE_URL. The pg driver adapter carries the PostgreSQL connection (with
+ * TLS in production/Render). Prisma parameterizes every query.
  */
-const datasourceUrl = env.isTest
-  ? process.env.TEST_DATABASE_URL || env.DATABASE_URL
+const databaseUrl = env.isTest
+  ? env.TEST_DATABASE_URL || env.DATABASE_URL
   : env.DATABASE_URL;
+const production = env.isProduction || process.env.RENDER === 'true';
 
-export const prisma = new PrismaClient({ datasourceUrl });
+const adapter = new PrismaPg(toPgPoolConfig(databaseUrl, { production }));
+
+export const prisma = new PrismaClient({ adapter });

@@ -26,7 +26,7 @@ const createdPublicIds = [];
 /** @type {string[]} */
 const createdEmails = [];
 
-describeIfDb('reports + leads persistence (MySQL integration)', () => {
+describeIfDb('reports + leads persistence (PostgreSQL integration)', () => {
   beforeAll(async () => {
     const count = await prisma.priceVersion.count({ where: { isActive: true } });
     if (count === 0) {

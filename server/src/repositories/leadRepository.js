@@ -3,7 +3,8 @@ import { prisma } from '../lib/prisma.js';
 /**
  * Inserts a lead, or merges non-empty optional fields into an existing
  * (email, report) pair. App-level dedupe complements the composite unique index
- * (MySQL allows multiple NULL report ids). Parameterized via Prisma only.
+ * (PostgreSQL treats NULL report ids as distinct in standard unique indexes).
+ * Parameterized via Prisma only.
  * @param {{
  *   email: string,
  *   company?: string,

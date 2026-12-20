@@ -8,19 +8,32 @@
 
 import 'dotenv/config';
 
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
-import { ensureDatabaseUrl } from '../src/lib/databaseUrl.js';
+import {
+  assertPostgresUrl,
+  shouldUseDatabaseSsl,
+  toPgPoolConfig,
+} from '../src/lib/databaseUrl.js';
 import { CATALOGUE, PRICING_DATE_CHECKED, PROVIDER_SOURCE_URLS } from './catalogue.js';
 
-if (!ensureDatabaseUrl(process.env)) {
+let databaseUrl;
+try {
+  databaseUrl = assertPostgresUrl(process.env.DATABASE_URL);
+} catch (error) {
   console.error(
-    'Database connection is not configured. Set DATABASE_URL or DB_HOST/DB_USER/DB_NAME in server/.env.',
+    error instanceof Error
+      ? error.message
+      : 'Database connection is not configured. Set DATABASE_URL in server/.env.',
   );
   process.exit(1);
 }
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg(
+  toPgPoolConfig(databaseUrl, { production: shouldUseDatabaseSsl(process.env) }),
+);
+const prisma = new PrismaClient({ adapter });
 
 /** @returns {Date} midnight UTC for the pricing snapshot date */
 function checkedDate() {

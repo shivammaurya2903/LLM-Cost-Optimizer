@@ -1,22 +1,26 @@
-﻿import "dotenv/config";
-import { z } from "zod";
+import 'dotenv/config';
+import { z } from 'zod';
 
-import { ensureDatabaseUrl } from "../lib/databaseUrl.js";
+import { isPostgresUrl } from '../lib/databaseUrl.js';
 
-ensureDatabaseUrl(process.env);
-
-const raw = { ...process.env };
-// allow PORT from DB_PORT-style setups? no. but handle duplicate PORT in .env by taking last via dotenv; keep as is.
+const postgresUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'must be a PostgreSQL connection URL (see server/.env.example)')
+  .refine(isPostgresUrl, 'must use the postgresql:// or postgres:// scheme');
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required (see server/.env.example)"),
-  TEST_DATABASE_URL: z.string().optional(),
-  CLIENT_ORIGINS: z.string().default("http://localhost:5173"),
-  LLM_BASE_URL: z.url().default("https://api.openai.com/v1"),
+  DATABASE_URL: postgresUrlSchema,
+  TEST_DATABASE_URL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    postgresUrlSchema.optional(),
+  ),
+  CLIENT_ORIGINS: z.string().default('http://localhost:5173'),
+  LLM_BASE_URL: z.url().default('https://api.openai.com/v1'),
   LLM_API_KEY: z.string().optional(),
-  LLM_MODEL: z.string().default("gpt-4o-mini"),
+  LLM_MODEL: z.string().default('gpt-4o-mini'),
   // Default committed-capacity scenario used when a report does not override it.
   METERLINE_DISCOUNT_PERCENT: z.coerce.number().min(0).max(100).default(20),
   // Pricing snapshots older than this are flagged stale in the pricing API/UI.
@@ -29,20 +33,20 @@ const envSchema = z.object({
   LLM_DAILY_BUDGET_USD: z.coerce
     .number()
     .positive()
-    .max(5, "LLM_DAILY_BUDGET_USD cannot exceed the $5/day assignment cap.")
+    .max(5, 'LLM_DAILY_BUDGET_USD cannot exceed the $5/day assignment cap.')
     .default(5),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default("TokenPilot <onboarding@resend.dev>"),
+  EMAIL_FROM: z.string().default('TokenPilot <onboarding@resend.dev>'),
   LEAD_NOTIFICATION_TO: z.string().optional(),
-  PUBLIC_API_URL: z.url().default("http://localhost:5000"),
-  PUBLIC_APP_URL: z.url().default("http://localhost:5173"),
+  PUBLIC_API_URL: z.url().default('http://localhost:5000'),
+  PUBLIC_APP_URL: z.url().default('http://localhost:5173'),
 });
 
-const parsed = envSchema.safeParse(raw);
+const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  const fields = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
-  console.error(`Invalid environment configuration:\n- ${fields.join("\n- ")}`);
+  const fields = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+  console.error(`Invalid environment configuration:\n- ${fields.join('\n- ')}`);
   process.exit(1);
 }
 
@@ -52,9 +56,9 @@ if (!parsed.success) {
  */
 export const env = Object.freeze({
   ...parsed.data,
-  clientOrigins: parsed.data.CLIENT_ORIGINS.split(",")
+  clientOrigins: parsed.data.CLIENT_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
-  isProduction: parsed.data.NODE_ENV === "production",
-  isTest: parsed.data.NODE_ENV === "test",
+  isProduction: parsed.data.NODE_ENV === 'production',
+  isTest: parsed.data.NODE_ENV === 'test',
 });

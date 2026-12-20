@@ -11,7 +11,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ||
-        'mysql://tokenpilot:CHANGE_ME@127.0.0.1:3306/tokenpilot_test',
+        'postgresql://tokenpilot:CHANGE_ME@127.0.0.1:5432/tokenpilot_test',
       LLM_API_KEY: '',
       RESEND_API_KEY: '',
       LEAD_NOTIFICATION_TO: '',

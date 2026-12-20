@@ -52,7 +52,7 @@ function buildAdminApp() {
   return adminApp;
 }
 
-describeIfDb('upgrade flows persistence (MySQL integration)', () => {
+describeIfDb('upgrade flows persistence (PostgreSQL integration)', () => {
   const adminApp = buildAdminApp();
 
   beforeAll(async () => {

@@ -1,13 +1,13 @@
-// TokenPilot Prisma schema — MySQL 8+
+// TokenPilot Prisma schema — PostgreSQL 14+ (Render managed PostgreSQL compatible)
 // Tables: reports, workload_lines, leads, llm_usage, price_versions, model_tiers.
-// InnoDB is Prisma's default for MySQL; FKs, indexes and DECIMAL money columns are explicit.
+// FKs, indexes and DECIMAL money columns are explicit; Prisma uses its PostgreSQL connector.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
