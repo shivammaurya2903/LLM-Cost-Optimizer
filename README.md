@@ -1,220 +1,292 @@
 # TokenPilot
 
-LLM FinOps and cost-optimization platform. Enter workloads manually (or in plain English and
-review the extraction) to get deterministic baseline/optimized cost estimates, per-lever
-contributions, and privacy-safe shareable reports. Compare dated, versioned provider prices and
-get an explainable, eligibility-first model routing recommendation.
+**LLM API cost optimizer** — a free, credential-free analysis tool built for the Meterline
+Web Development Internship take-home assignment. Describe LLM workloads manually or in plain English
+(then review the extraction), get deterministic baseline/optimized monthly cost estimates, see
+per-lever contributions and top opportunities, capture and share privacy-safe reports with real
+Open Graph/Twitter previews, compare dated/versioned provider prices, and get an explainable
+model-routing recommendation.
 
-> **Status (2026-12-20):** MVP + foundation/pricing-intelligence/routing upgrade implemented and
-> tested locally. **Database layer migrated from MySQL to PostgreSQL** (Render managed PostgreSQL
-> compatible) using Prisma 6 + `@prisma/adapter-pg` (`pg`); migrations, seed and the integration
-> suite were verified against a temporary local PostgreSQL instance. **Not deployed yet.** CI
-> workflow (PostgreSQL 16 service) exists but has not executed on GitHub. The large later-phase
-> modules (LLM gateway, real-time observability, prompt lab, benchmarking, org budgets/policies,
-> forecasting, enterprise auth/tenancy) are **not implemented** and are documented as planned.
-> See [FINAL_UPGRADE_REPORT.md](./docs/FINAL_UPGRADE_REPORT.md) and
-> [IMPLEMENTATION_PROGRESS.md](./docs/IMPLEMENTATION_PROGRESS.md) for historical evidence.
+> **Status (2026-12-20 audit/repair session):** MVP + pricing-intelligence/routing/lifecycle upgrade
+> implemented and verified locally. **Not deployed yet** (no live URL exists). **GitHub Actions
+> workflow exists but has not executed on GitHub.** Required root documentation and audit artifacts
+> are present in the working tree but **not yet committed/pushed** (owner approval required). Three
+> genuine customer interviews have **not** been conducted. See
+> [SUBMISSION_READINESS.md](./docs/SUBMISSION_READINESS.md) for the exact blocker list and manual
+> actions. Larger platform features (gateway, live usage, observability, prompt lab, benchmarking,
+> org budgets, billing, enterprise tenancy) are **not implemented** and are separated in
+> [TOKENPILOT_FUTURE_ROADMAP.md](./docs/TOKENPILOT_FUTURE_ROADMAP.md).
+
+## Screenshots (genuine local captures, 2026-12-20)
+
+| Landing | New Analysis |
+|---|---|
+| ![Landing page](./docs/screenshots/landing.png) | ![Manual workload form](./docs/screenshots/new-analysis.png) |
+| **Report dashboard** | **Pricing catalogue** |
+| ![Cost report dashboard](./docs/screenshots/report-dashboard.png) | ![Pricing page](./docs/screenshots/pricing.png) |
+
+Also captured: [server-rendered public report](./docs/screenshots/public-server-report.png). These are
+local preview captures, not deployed-app screenshots; deployed screenshots/demo video remain owner
+actions.
+
+## Problem and target audience
+
+Engineering teams ship AI features faster than they can model cost: mixed traffic runs on one
+flagship model, repeated prompts go uncached, and background jobs are billed as real-time. Finance
+sees one invoice; nobody can answer "which workload could move to a cheaper model, use caching/batch,
+and what would that save?" with auditable math.
+
+**Audience:** engineers, platform leads, founders, and Meterline committed-capacity prospects who
+want a quick, defensible, credential-free first-pass estimate before touching production traffic.
 
 ## Features
 
-- **Manual workload input** — up to 20 lines, nine fields each, strict validation, draft
-  persistence, six providers / 17 documented models.
-- **Plain-English intake** — server-side OpenAI-compatible extraction with strict Zod validation,
-  inferred-field markers, nulls instead of invented usage, mandatory review, manual fallback,
-  rate limits and a fail-closed $5/day LLM budget.
-- **Deterministic cost engine (cost-engine-2)** — routing → downgrade → caching (realtime only) →
-  batch → configurable Meterline scenario; contributions sum exactly to total savings; no double
-  counting; per-analysis lever enable/disable and Meterline override selectable in the New
-  Analysis UI (default 20% is a labeled scenario assumption; 0 disables).
-- **Pricing intelligence** — per-model price-version id, effective date, verification flag,
-  freshness status (fresh/stale/unknown), version history and change diffs, authenticated admin
-  manual update with history preservation; pricing UI shows freshness/verification badges, a
-  stale-prices warning and a per-model history dialog with recorded changes.
-- **Model Router** — deterministic, quality/capability/budget-aware recommendation (`/app/router`,
-  `POST /api/router/recommend`) with eligible candidate ranking, explicit exclusion reasons,
-  explanation and assumptions; capability metadata stored in DB (unknown = null, never guessed).
-- **Results dashboard** — baseline vs optimized, lever charts with Recharts, top-three options,
-  per-line explanations, honest limited-opportunity and >$1,000 Meterline branches.
-- **Shareable reports** — unguessable public ids, allowlist privacy projection, optional expiry,
-  admin revoke/restore, server-rendered public page with Open Graph/Twitter metadata and a
-  dynamic 1200×630 PNG; 410 for withdrawn/expired links.
-- **Lead capture** — email + optional company/role/spend band, dedupe, Resend notifications.
-- **Security hardening** — defensive response headers, CORS origin allowlist, strict validation,
-  timing-safe admin bearer guard for narrow admin endpoints (stopgap until RBAC/tenancy).
+- **Manual workload input** — up to 20 lines, nine fields per line (provider, model, monthly
+  requests, input/output tokens per request, task type, quality requirement, repeated-prefix share,
+  batch-eligible share), client + server validation, editable/removable lines, versioned localStorage
+  draft with autosave flush on unload, six providers / 17 documented models (OpenAI, Anthropic,
+  Google, Mistral, DeepSeek, Together AI open-weight).
+- **Plain-English AI intake** — server-side OpenAI-compatible extraction with strict Zod validation,
+  nulls instead of invented usage, inferred-field badges, follow-up questions, one budget-controlled
+  repair, timeouts (20 s/attempt, 25 s overall), IP rate limits, manual fallback, and mandatory user
+  review/edit before calculations. AI is used **only** for intake; it never computes money.
+- **Hard $5/day LLM budget protection** — env rejects caps above $5, service clamps higher injected
+  caps, UTC-day spend from `llm_usage`, serialized in-process budget lock, re-check before repair,
+  fail-closed on DB/config failures, and conservative usage estimation when a provider omits usage.
+- **Deterministic cost engine (`cost-engine-2`)** — baseline input/output cost, routing,
+  downgrade, prompt caching (realtime only), batch pricing, and configurable Meterline scenario
+  (default 20%, labeled assignment assumption; adjustable/disable-able). Integer nano-USD arithmetic
+  and exact contribution reconciliation guarantee no double counting.
+- **Results dashboard** — current/optimized monthly cost, monthly/annual savings, savings %,
+  Recharts comparison + contribution charts with text alternatives, top three eligible opportunities,
+  per-line explanations/eligibility, honest limited-opportunity (<$50 or <10%) and >$1,000 branches,
+  explicit assumptions/disclaimer, lead capture.
+- **Pricing intelligence** — dated price snapshots with source URLs, price-version IDs, effective
+  dates, verification flags, freshness (`fresh`/`stale`/`unknown`), per-model history/change diffs,
+  and transactional admin price updates that preserve old versions.
+- **Model Router** — deterministic quality/capability/provider/budget-aware recommendation with
+  explicit exclusion reasons and honest latency handling (no measured latency metadata → no
+  selection when latency is required).
+- **Shareable privacy-safe reports** — 128-bit unguessable public IDs, allowlist projection (no
+  email/company/role/IP/prompts/notes/internal IDs), optional expiry + admin revoke/restore, 410 for
+  withdrawn/expired links, server-rendered `/r/:publicId` HTML with escaped content, strict CSP,
+  Open Graph/Twitter metadata, and a dynamic 1200×630 PNG. Copied share links use this OG page;
+  `/share/:publicId` is the interactive SPA view.
+- **Lead capture** — email validation, optional company/role/spend band, per-email+report dedupe,
+  rate limiting, server-side validation, separate lead table, and best-effort Resend notifications
+  (no secrets client-side; email failures don't fail capture).
+- **Security hardening** — strict shared Zod schemas, CORS allowlist, defensive headers/no-store,
+  timing-safe fail-closed admin bearer guard, structured logs without bodies/secrets/PII, privacy
+  allowlist, CSP, parameterized Prisma access.
 
-## Stack
+## Technology stack
 
-React 19 + Vite 8 + Tailwind CSS 4 + Recharts (JavaScript only) · Node.js + Express 5 ·
-PostgreSQL 14+ (Render managed PostgreSQL) + Prisma 6 + `@prisma/adapter-pg` / `pg` · Zod 4 ·
-Vitest + React Testing Library + Supertest · Resend · GitHub Actions.
+- **Frontend:** React 19, Vite 8, Tailwind CSS 4, Recharts 3, React Router 7, React Hook Form,
+  Radix primitives (dialog/sheet/select where used; manual form uses styled native selects),
+  JavaScript only.
+- **Backend:** Node.js 22, Express 5, Prisma 6.19.3, MySQL 8, Zod 4, Resend REST (native fetch).
+- **Shared:** framework-agnostic enums/constants + strict Zod contracts (`shared/`).
+- **Testing/CI:** Vitest 5, React Testing Library, Supertest, jsdom, GitHub Actions workflow (not yet
+  executed on GitHub), `tsc --noEmit` + JSDoc checkJs.
+- **Fonts:** bundled Inter variable font via `@fontsource-variable/inter`; no third-party runtime
+  font/CDN calls.
 
-## Layout
+## Architecture summary
 
 ```
-client/   React SPA (Vite) — landing, workspace (overview, analysis, intake, review, reports,
-          model router, pricing, settings), report dashboard, public share page
-server/   Express API + Prisma schema/migrations/seed + services (cost engine, pricing,
-          routing, reports/privacy, LLM intake, leads/email)
-shared/   Zod contracts and enums shared by both
-docs/     Audit, architecture, pricing/routing engines, API, database, security, testing,
-          deployment, environment, roadmap, progress, final upgrade report
+client/   React SPA — landing, workspace (overview, manual analysis, intake, review, reports,
+          model router, pricing, settings), report dashboard, interactive share page
+server/   Express API + Prisma schema/migrations/seed + services (cost engine, pricing, router,
+          reports/privacy, server-rendered public HTML, OG image, LLM intake, leads/email)
+shared/   Enums/constants + strict Zod contracts shared by client and server
+docs/     Supporting technical docs, audit artifacts, evidence, screenshots, and historical docs
 ```
 
-## Local setup
+The server recomputes every price/saving from the active catalogue and stores immutable report
+snapshots. Public reads use an allowlist projection. Full diagrams and flows:
+[ARCHITECTURE.md](./ARCHITECTURE.md). Cost-engine details: [docs/COST_ENGINE.md](./docs/COST_ENGINE.md).
 
-Prerequisites: Node.js >= 20.19 and a local PostgreSQL 14+ server (database encoding **UTF8**;
-Render's managed PostgreSQL is UTF8 by default). Create databases and set a single PostgreSQL
-`DATABASE_URL` (plus an optional `TEST_DATABASE_URL` for integration tests). MySQL is no longer used.
+## Local installation
 
-```sql
--- Example local PostgreSQL setup (run as a superuser/owner; adjust names/passwords):
-CREATE USER tokenpilot WITH PASSWORD 'CHANGE_ME';
-CREATE DATABASE tokenpilot OWNER tokenpilot ENCODING 'UTF8' TEMPLATE template0;
-CREATE DATABASE tokenpilot_test OWNER tokenpilot ENCODING 'UTF8' TEMPLATE template0;
-```
-
-1. `npm install`
-2. Copy `server/.env.example` to `server/.env` and set:
-   - `DATABASE_URL="postgresql://tokenpilot:CHANGE_ME@127.0.0.1:5432/tokenpilot"`
-   - `TEST_DATABASE_URL="postgresql://tokenpilot:CHANGE_ME@127.0.0.1:5432/tokenpilot_test"` (optional)
-   - Add `LLM_API_KEY` for plain-English intake. Resend/`ADMIN_API_TOKEN` are optional locally.
-   - The app reads a single `DATABASE_URL`; `DB_HOST/DB_USER/...` from the old MySQL setup are no
-     longer used. In production (`NODE_ENV=production` or `RENDER=true`), the runtime pg adapter
-     enables TLS automatically (`sslmode=require`; certificates remain verified). Prisma CLI
-     migrations use `DATABASE_URL` directly; append `?sslmode=require` to the Render URL if your
-     instance requires an explicit mode.
-3. Copy `client/.env.example` to `client/.env`.
-4. Generate Prisma client and apply PostgreSQL migrations + seed:
-   `npm run db:generate && npm run db:deploy && npm run db:seed`
-   (use `npm run db:migrate` only for local development migrations).
-5. Optional integration verification: point `TEST_DATABASE_URL` at `tokenpilot_test`, then run:
-   ```bash
-   DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy
-   DATABASE_URL="$TEST_DATABASE_URL" npm run db:seed
-   TEST_DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -w server
-   ```
-6. `npm run dev` (API :5000, web :5173; the web dev server proxies `/api` and `/r/` to the API)
-
-### Deploying the API + database on Render
-
-1. Create a **Render PostgreSQL** instance (same region as the web service) and copy its
-   **Internal Database URL** (`postgresql://...`) into the web service's `DATABASE_URL`.
-2. Create a Render **Web Service** from this repository:
-   - Runtime: Node 22 (`NODE_VERSION=22`; `.nvmrc` is `22` at repo root and `server/`).
-     **Root Directory: blank / repository root** (not `server`, because this is an npm-workspaces
-     monorepo whose root lockfile, scripts and `@tokenpilot/shared` link live at the root).
-   - **Build Command:**
-     ```bash
-     npm ci --include=dev && npm run db:generate && npm run db:deploy && npm run db:seed
-     ```
-     (`--include=dev` is needed because `NODE_ENV=production` makes `npm ci` omit devDependencies,
-     which include the Prisma CLI.)
-   - **Start Command:**
-     ```bash
-     npm run start -w server
-     ```
-   - Health check path: `/health` (DB-free liveness; `/api/health` is an alias; readiness is
-     `/api/health/ready`).
-   - Environment: `NODE_ENV=production`, `NODE_VERSION=22`, `DATABASE_URL`, `CORS_ORIGIN`
-     (`https://tokenpilot1.netlify.app`; comma-separated supported, `FRONTEND_URL`/legacy
-     `CLIENT_ORIGINS` also accepted), `PUBLIC_API_URL=https://llm-cost-optimizer-huig.onrender.com`,
-     `PUBLIC_APP_URL=https://tokenpilot1.netlify.app`, LLM intake vars
-     (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, matching
-     `LLM_INPUT_USD_PER_1M`/`LLM_OUTPUT_USD_PER_1M`, `LLM_DAILY_BUDGET_USD<=5`), and optional
-     Resend/admin vars. TLS: localhost and Render internal short-host URLs (`dpg-...-a`) connect
-     without forced TLS; external `*.render.com` hosts or explicit `?sslmode=require` enable TLS.
-     Certificate verification stays on by default; set `PGSSL_REJECT_UNAUTHORIZED=false` only if
-     Render's managed/self-signed certificate is not in Node's trust store (or supply a trusted CA
-     via `NODE_EXTRA_CA_CERTS`). Prisma CLI migrations read `DATABASE_URL` directly; prefer Render's
-     Internal Database URL, or append `?sslmode=require` for an External URL. Keep the service at
-     one instance while rate limits and the budget lock are in-memory.
-   - The server binds `HOST` (default `0.0.0.0`) on Render's injected `PORT` (default 5000).
-   - CORS allows the Netlify production origin plus any `http://localhost:*` dev origin; standard
-     methods (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) and `Content-Type`/`Authorization` headers
-     are allowed. The API uses no cookies/sessions, so CORS `credentials` remains disabled.
-   - The migrations are additive and the seed is idempotent (17 catalogue rows); re-running the
-     Build Command on later deploys is safe. If you prefer migrations separate from every build,
-     run `npm run db:deploy && npm run db:seed` once in the Render shell and keep
-     `npm ci --include=dev && npm run db:generate` in Build Command.
-3. Deploy the SPA on **Netlify** (**Base Directory blank / repository root**; do not set `client`.
-   Root `netlify.toml` sets build `npm run build -w client`, publish `client/dist`,
-   `NODE_VERSION=22`, `NPM_FLAGS=--include=dev`, `VITE_API_URL` and an SPA fallback redirect):
-   - Netlify environment variable: `VITE_API_URL=https://llm-cost-optimizer-huig.onrender.com`
-     (preferred; legacy `VITE_API_BASE_URL` also works; dev-only fallback is `http://localhost:5000`).
-   - Ensure Render has `CORS_ORIGIN`/`FRONTEND_URL` containing `https://tokenpilot1.netlify.app`.
-   - If deploying the frontend elsewhere, set `VITE_API_URL` to the HTTPS API origin there and add
-     that site's origin to `CORS_ORIGIN`.
-
-### Netlify frontend (production)
-
-- Site: `https://tokenpilot1.netlify.app`
-- Repository root is the Netlify base directory; `netlify.toml` sets:
-  - Build command: `npm run build -w client`
-  - Publish directory: `client/dist`
-  - Redirect `/*` → `/index.html` (200) for SPA routes such as `/app/new`, `/report/:id`, `/share/:id`
-  - `NODE_VERSION=22` and `VITE_API_URL=https://llm-cost-optimizer-huig.onrender.com` (also add the
-    same `VITE_API_URL` in Netlify site environment variables)
-
-## Quality commands
+**Prerequisites:** Node.js ≥ 20.19 (verified on v22.23.4 / npm 10.9.9), MySQL 8+ (InnoDB), Git.
 
 ```bash
-npm run lint       # ESLint 9 flat config
-npm run typecheck  # tsc --noEmit with checkJs
-npm test           # shared + server + client suites
-npm run build      # production client build
+# 1. Install workspace dependencies
+npm install
+
+# 2. Configure server environment
+cp server/.env.example server/.env
+#    Fill DATABASE_URL (or DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT),
+#    LLM_API_KEY for plain-English intake, optional TEST_DATABASE_URL / ADMIN_API_TOKEN / Resend vars.
+#    Never commit server/.env.
+
+# 3. Configure client environment (optional in local dev; Vite proxies /api and /r/ to :5000)
+cp client/.env.example client/.env
+#    VITE_API_BASE_URL=            (leave empty locally; set to API origin in production)
+
+# 4. Generate Prisma client, apply migrations, seed documented catalogue
+npm run db:generate
+npm run db:migrate      # dev; use npm run db:deploy in deployment
+npm run db:seed
+
+# 5. Run API (:5000) + web (:5173)
+npm run dev
 ```
 
-Latest executed run (2026-12-20, after the PostgreSQL migration and production CORS/API URL fixes):
-standard `npm test` → **278 passed, 5 DB-gated skipped** (shared 24, server 222, client 32);
-dedicated PostgreSQL integration run against `tokenpilot_test` → **5 passed** (all 283 tests verified
-when the test DB env is supplied); lint and type-check clean; build succeeds (main JS 462.10 kB /
-gzip 147.33 kB with `VITE_API_URL` set; no >500 kB chunk warning and no localhost API URL in the
-production bundle). PostgreSQL migrations (3) + seed (17 entries) were verified against a temporary
-local PostgreSQL instance. Full evidence: [docs/TESTING_STRATEGY.md](./docs/TESTING_STRATEGY.md).
+Dedicated integration-test database (optional but recommended):
+
+```bash
+# Create tokenpilot_test, then apply migrations + seed against it:
+DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npx prisma migrate deploy --schema server/prisma/schema.prisma
+DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npm run db:seed
+# Then run integration tests with TEST_DATABASE_URL pointing at that schema:
+TEST_DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npm run test:integration -w server
+```
+
+### Environment configuration
+
+See [server/.env.example](./server/.env.example) and
+[docs/ENVIRONMENT_VARIABLES.md](./docs/ENVIRONMENT_VARIABLES.md). Key variables:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` or `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT` | MySQL application connection (app derives URL from `DB_*` when needed) |
+| `TEST_DATABASE_URL` | Dedicated test schema for integration tests |
+| `CLIENT_ORIGINS` | Comma-separated browser origin allowlist |
+| `PORT`, `NODE_ENV` | API port / environment |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Server-side OpenAI-compatible intake endpoint/key/model |
+| `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` | Token prices for budget accounting (must match `LLM_MODEL`) |
+| `LLM_DAILY_BUDGET_USD` | Hard cap, default/max **5** USD per UTC day |
+| `METERLINE_DISCOUNT_PERCENT` | Default scenario assumption, default 20, 0 disables |
+| `PRICING_STALE_AFTER_DAYS` | Freshness window, default 30 |
+| `ADMIN_API_TOKEN` | Optional bearer token for narrow admin endpoints (unset → 503) |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `LEAD_NOTIFICATION_TO` | Optional Resend lead notifications |
+| `PUBLIC_API_URL`, `PUBLIC_APP_URL` | Absolute URLs for OG metadata, server HTML links, emails |
+| `VITE_API_BASE_URL` (client) | API base URL; empty uses same-origin/proxy |
+
+Secrets are server-only and `.env*` files are git-ignored (`.env.example` is committed with
+placeholders).
+
+## Development and verification commands
+
+```bash
+npm run dev          # API + web dev servers
+npm run lint         # ESLint 9 flat config
+npm run typecheck    # tsc --noEmit with checkJs
+npm test             # shared + server + client suites
+npm run test:unit    # server unit tests
+npm run build        # production client build
+```
+
+### Latest executed verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | Clean |
+| `npm run typecheck` | Clean |
+| Standard `npm test` | **260 passed, 5 DB-gated skipped** (shared 24, server 207+5 skipped, client 29) |
+| Dedicated `tokenpilot_test` integration run | **5 passed** (combined **265 passed, 0 failed**) |
+| `npm run build` | Success; main JS 461.19 kB (gzip 146.86 kB), `useReport` chunk 466.64 kB (gzip 131.56 kB), CSS 44.71 kB (gzip 9.23 kB); no >500 kB warning |
+| Local Lighthouse 13.9.1 mobile (prod preview) | Landing **96 / 100 / 100**; New Analysis **96 / 100 / 100** (Performance / Accessibility / Best Practices) |
+| Real browser draft reload | Passed immediate-reload check in headless Chrome; 5 values + model restored |
+| GitHub Actions / deployment / live Lighthouse | **Not verified** — workflow unexecuted, not deployed |
+| Live LLM provider call / Resend email | **Not verified in audit** — mocked tests pass; Resend unconfigured locally |
+
+Full evidence: [TESTS.md](./TESTS.md), [docs/SUBMISSION_EVIDENCE.md](./docs/SUBMISSION_EVIDENCE.md).
+Lighthouse JSON: [docs/evidence/lighthouse-landing-local.json](./docs/evidence/lighthouse-landing-local.json),
+[docs/evidence/lighthouse-new-analysis-local.json](./docs/evidence/lighthouse-new-analysis-local.json).
 
 ## API summary
 
-`GET /api/health` (liveness) · `GET /api/health/ready` (DB readiness) · `GET /api/pricing` ·
-`GET /api/pricing/changes` · `GET /api/pricing/:provider/:modelId/history` ·
-`POST /api/router/recommend` · `POST /api/reports` · `GET /api/reports/:publicId` ·
-`GET /api/reports/:publicId/og.png` · `GET /r/:publicId` · `POST /api/intake` ·
-`POST /api/leads`. The same API routers are also mounted under `/api/v1/*` (legacy `/api/*`
-paths remain supported).
-Admin (Bearer `ADMIN_API_TOKEN`): `POST /api/admin/pricing` ·
-`POST /api/admin/reports/:publicId/revoke|restore|expiry`.
-The frontend share route is `/share/:publicId`. Full contracts: [API_REFERENCE.md](./docs/API_REFERENCE.md)
-and [API.md](./docs/API.md).
+Mounted under both `/api/*` (legacy) and `/api/v1/*`:
 
-## Important assumptions and limits
+- `GET /api/health` (liveness) · `GET /api/health/ready` (DB readiness, 2 s timeout)
+- `GET /api/pricing` · `GET /api/pricing/changes?limit=1..200` · `GET /api/pricing/:provider/:modelId/history`
+- `POST /api/router/recommend`
+- `POST /api/reports` · `GET /api/reports/:publicId` · `GET /api/reports/:publicId/og.png` · `GET /r/:publicId`
+- `POST /api/intake` · `POST /api/leads`
+- Admin (Bearer `ADMIN_API_TOKEN`): `POST /api/admin/pricing` ·
+  `POST /api/admin/reports/:publicId/revoke|restore|expiry`
 
-- The default 20% "Meterline committed-capacity" discount is a **scenario assumption**, labeled
-  in the UI, API, snapshots and public report; it is configurable/disable-able and is not an
-  actual provider-wide discount.
-- TokenPilot analyzes and recommends. It never asks for provider credentials, never reroutes or
-  modifies production traffic, and never guarantees savings. Measured/invoice-verified savings
-  require the planned gateway/observability phases, which are not implemented.
-- Routing recommendations use declared catalogue tiers and documented capabilities; benchmark
-  quality/latency data is not implemented, so latency-constrained routing returns no selection.
-- Caching and batch apply only where the provider documents pricing. See
-  [COST_ENGINE.md](./docs/COST_ENGINE.md), [PRICING_ENGINE.md](./docs/PRICING_ENGINE.md),
-  [ROUTING_ENGINE.md](./docs/ROUTING_ENGINE.md) and [PRICING_SOURCES.md](./docs/PRICING_SOURCES.md).
-- Rate limiting and the intake budget lock are in-memory (single instance). Public report links
-  are unguessable bearer links; they can be expired/revoked at origin but contain no PII.
-- Admin endpoints use a static bearer token stopgap; full user auth/RBAC/tenancy is planned and
-  blocked on a tenancy-model decision.
+Frontend share routes: `/r/:publicId` (canonical copied link, server-rendered with OG metadata),
+`/share/:publicId` (interactive SPA). Full contracts:
+[docs/API_REFERENCE.md](./docs/API_REFERENCE.md).
+
+## Live deployment
+
+**No live deployment URL exists yet.** The GitHub repository is not deployed; do not invent one.
+Planned topology and remaining manual actions (Vercel frontend, Railway/Render API, managed MySQL,
+env vars, migrations/seed, smoke tests, live Lighthouse) are documented in
+[docs/SUBMISSION_READINESS.md](./docs/SUBMISSION_READINESS.md) and
+[docs/DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md).
+
+## Security notes
+
+- No provider credentials are requested or stored; the app does not proxy or alter production
+  traffic. Only server-side env holds LLM/Resend/DB/admin secrets.
+- Strict Zod validation at every API boundary; 100 kB JSON limit; 4,000-char intake limit; 20-line
+  workload limit; token/report ceilings; parameterized Prisma queries only.
+- Public reports use an explicit allowlist projection; leads live in a separate table; no IP
+  persistence; logs omit bodies, emails, prompts and secrets; server-rendered HTML escapes all dynamic
+  text and sets strict CSP; public pages set `noindex`.
+- Rate limits: global 120/min; intake 5/10 min + 20/day; reports 20/min; leads 5/hour; public reads
+  60/min. In-memory single-instance only (see limitations).
+- LLM budget: hard $5/day ceiling; fail-closed checks; conservative usage estimate if provider omits
+  usage; single-process lock.
+- Admin guard: timing-safe SHA-256 bearer comparison; returns 503 when unconfigured. Static token is
+  a stopgap until user auth/RBAC exists.
+- Audit/security details: [docs/SECURITY_ARCHITECTURE.md](./docs/SECURITY_ARCHITECTURE.md),
+  [docs/SECURITY_REVIEW.md](./docs/SECURITY_REVIEW.md), [docs/SUBMISSION_AUDIT_REPORT.md](./docs/SUBMISSION_AUDIT_REPORT.md).
+
+## Known limitations
+
+- **Not deployed; CI not executed on GitHub; live Lighthouse/Resend/LLM not verified.** These are
+  external/manual blockers listed in readiness docs.
+- **Three real customer interviews not conducted** — interviews cannot be fabricated; template is in
+  [CUSTOMER CONVERSATIONS.md](./CUSTOMER%20CONVERSATIONS.md).
+- **Git history spans four distinct calendar days** (Dec 16, 17, 19, 20) instead of the assignment's
+  five; some early commit subjects are not Conventional Commits. History is not rewritten.
+- Rate limiting and LLM budget lock are in-memory/single-instance; multi-instance deployments need a
+  shared atomic store or a single API instance. The $5/day cap is hard-clamped regardless.
+- Pricing is a dated snapshot (2026-12-16, re-verified 2026-12-20); cache-write premiums/storage,
+  off-peak discounts, regional/fast/priority uplifts, long-context uplifts and batch+cache stacking
+  are not modeled and are disclosed in reports.
+- Routing/downgrade are price/tier heuristics, not benchmark quality claims. Context window and
+  detailed capabilities are not populated (null) and are never guessed; latency-constrained router
+  requests return no selection.
+- Public report links are unguessable bearer links; no per-viewer authentication/passcode. No user
+  accounts/tenancy; local report history is per-browser only.
+- Admin endpoints use a static bearer token stopgap; pricing `listActiveWithPrevious` is N+1 per
+  active model (bounded 1..200).
+- No gateway, live usage ingestion, prompt lab, benchmarking, billing, or realized/invoice-verified
+  savings measurement — see [TOKENPILOT_FUTURE_ROADMAP.md](./docs/TOKENPILOT_FUTURE_ROADMAP.md).
 
 ## Documentation
 
-[Final Upgrade Report](./docs/FINAL_UPGRADE_REPORT.md) · [Audit](./docs/AUDIT_REPORT.md) ·
-[Issue Matrix](./docs/ISSUE_MATRIX.md) · [Progress](./docs/IMPLEMENTATION_PROGRESS.md) ·
-[Roadmap](./docs/IMPLEMENTATION_ROADMAP.md) · [Target Architecture](./docs/TARGET_ARCHITECTURE.md) ·
-[Database Design](./docs/DATABASE_DESIGN.md) · [Pricing Engine](./docs/PRICING_ENGINE.md) ·
-[Routing Engine](./docs/ROUTING_ENGINE.md) · [API Reference](./docs/API_REFERENCE.md) ·
-[Security](./docs/SECURITY_ARCHITECTURE.md) · [Testing](./docs/TESTING_STRATEGY.md) ·
-[Deployment](./docs/DEPLOYMENT_GUIDE.md) · [Environment Variables](./docs/ENVIRONMENT_VARIABLES.md) ·
-[Changelog](./docs/CHANGELOG.md) · [Gateway (planned)](./docs/GATEWAY_GUIDE.md) ·
-[Observability (planned)](./docs/OBSERVABILITY.md) · [Prompt Lab (planned)](./docs/PROMPT_LAB.md) ·
-[Benchmarking (planned)](./docs/BENCHMARKING.md) · [Budgets (planned)](./docs/BUDGET_MANAGEMENT.md) ·
-[Architecture](./docs/ARCHITECTURE.md) · [COST_ENGINE](./docs/COST_ENGINE.md) ·
-[API](./docs/API.md) · [TESTS](./docs/TESTS.md) · [DATABASE](./docs/DATABASE.md) ·
-[TECHNICAL_DECISIONS](./docs/TECHNICAL_DECISIONS.md)
+**Required root documents:**
+
+[README.md](./README.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [BUILD LOG.md](./BUILD%20LOG.md) ·
+[RETRO.md](./RETRO.md) · [TESTS.md](./TESTS.md) · [PRICING SOURCES.md](./PRICING%20SOURCES.md) ·
+[MODEL TIERS.md](./MODEL%20TIERS.md) · [PROMPTS.md](./PROMPTS.md) · [GTM.md](./GTM.md) ·
+[UNIT ECONOMICS.md](./UNIT%20ECONOMICS.md) ·
+[CUSTOMER CONVERSATIONS.md](./CUSTOMER%20CONVERSATIONS.md) ·
+[LANDING COPY.md](./LANDING%20COPY.md) · [METRICS.md](./METRICS.md)
+
+**Audit & evidence artifacts:**
+
+[SUBMISSION_AUDIT_REPORT.md](./docs/SUBMISSION_AUDIT_REPORT.md) ·
+[SUBMISSION_ISSUE_MATRIX.md](./docs/SUBMISSION_ISSUE_MATRIX.md) ·
+[SUBMISSION_EVIDENCE.md](./docs/SUBMISSION_EVIDENCE.md) ·
+[SUBMISSION_READINESS.md](./docs/SUBMISSION_READINESS.md) ·
+[REPAIR_CHANGELOG.md](./docs/REPAIR_CHANGELOG.md) ·
+[TOKENPILOT_FUTURE_ROADMAP.md](./docs/TOKENPILOT_FUTURE_ROADMAP.md)
+
+**Supporting deep-dive docs in `docs/`:** [COST_ENGINE.md](./docs/COST_ENGINE.md),
+[PRICING_ENGINE.md](./docs/PRICING_ENGINE.md), [ROUTING_ENGINE.md](./docs/ROUTING_ENGINE.md),
+[API_REFERENCE.md](./docs/API_REFERENCE.md), [DATABASE_DESIGN.md](./docs/DATABASE_DESIGN.md),
+[SECURITY_ARCHITECTURE.md](./docs/SECURITY_ARCHITECTURE.md),
+[TESTING_STRATEGY.md](./docs/TESTING_STRATEGY.md), [DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md),
+[ENVIRONMENT_VARIABLES.md](./docs/ENVIRONMENT_VARIABLES.md),
+[FINAL_UPGRADE_REPORT.md](./docs/FINAL_UPGRADE_REPORT.md), [CHANGELOG.md](./docs/CHANGELOG.md).
+Legacy planning/supporting docs are preserved in `docs/`; root-level files above are canonical for
+submission.
