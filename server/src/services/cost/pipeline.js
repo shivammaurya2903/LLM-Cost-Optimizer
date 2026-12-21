@@ -15,7 +15,11 @@
  * batch savings are computed on the remaining batch portion at standard prices.
  */
 
-import { METERLINE_DISCOUNT_PERCENT, OPTIMIZATION_LEVERS } from '@tokenpilot/shared';
+import {
+  METERLINE_DISCOUNT_PERCENT,
+  OPTIMIZATION_LEVERS,
+  toBooleanFlag,
+} from '@tokenpilot/shared';
 
 import { computeBaseline } from './baseline.js';
 import {
@@ -275,7 +279,7 @@ function cachedPriceOf(model) {
  * @returns {number} percent in (0, 100), or 0
  */
 function batchDiscountOf(model) {
-  if (model.supportsBatch !== true) return 0;
+  if (toBooleanFlag(model.supportsBatch, false) !== true) return 0;
   const discount = toFiniteNumber(model.batchDiscountPercent, Number.NaN);
   if (!Number.isFinite(discount) || discount <= 0 || discount >= 100) return 0;
   return discount;

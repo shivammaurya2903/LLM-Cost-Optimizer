@@ -1,4 +1,4 @@
-import { METERLINE_DISCOUNT_PERCENT } from '@tokenpilot/shared';
+import { METERLINE_DISCOUNT_PERCENT, toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared';
 
 import { prisma } from '../lib/prisma.js';
 import { ENGINE_VERSION } from '../services/cost/pipeline.js';
@@ -31,6 +31,13 @@ import { ENGINE_VERSION } from '../services/cost/pipeline.js';
  * @property {string[]|null} outputModalities
  * @property {number|null} maxOutputTokens
  */
+
+/** @param {unknown} value */
+function optionalNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = toFiniteNumber(value, Number.NaN);
+  return Number.isFinite(numeric) ? numeric : null;
+}
 
 /** @param {unknown} value */
 function isoDate(value) {
@@ -95,21 +102,18 @@ export function mapCatalogueRow(price, meta) {
     inputModalities: parseModalities(meta?.inputModalities),
     outputModalities: parseModalities(meta?.outputModalities),
     maxOutputTokens: meta?.maxOutputTokens ?? null,
-    inputUsdPer1m: Number(price.inputUsdPer1m),
-    outputUsdPer1m: Number(price.outputUsdPer1m),
-    cachedInputUsdPer1m:
-      price.cachedInputUsdPer1m === null || price.cachedInputUsdPer1m === undefined
-        ? null
-        : Number(price.cachedInputUsdPer1m),
-    supportsCaching: Boolean(price.supportsCaching),
-    supportsBatch: Boolean(price.supportsBatch),
-    batchDiscountPercent: Number(price.batchDiscountPercent),
+    inputUsdPer1m: toFiniteNumber(price.inputUsdPer1m, 0),
+    outputUsdPer1m: toFiniteNumber(price.outputUsdPer1m, 0),
+    cachedInputUsdPer1m: optionalNumber(price.cachedInputUsdPer1m),
+    supportsCaching: toBooleanFlag(price.supportsCaching, false) === true,
+    supportsBatch: toBooleanFlag(price.supportsBatch, false) === true,
+    batchDiscountPercent: toFiniteNumber(price.batchDiscountPercent, 0),
     pricingUnit: price.pricingUnit,
     sourceUrl: price.sourceUrl,
     dateChecked: isoDate(price.dateChecked) ?? '',
     effectiveDate: isoDate(price.effectiveDate),
     priceVersionId: String(price.id),
-    isVerified: Boolean(price.isVerified),
+    isVerified: toBooleanFlag(price.isVerified, false) === true,
   };
 }
 
@@ -123,21 +127,18 @@ export function mapPriceVersionRow(price) {
     provider: price.provider,
     modelId: price.modelId,
     displayName: price.displayName,
-    inputUsdPer1m: Number(price.inputUsdPer1m),
-    outputUsdPer1m: Number(price.outputUsdPer1m),
-    cachedInputUsdPer1m:
-      price.cachedInputUsdPer1m === null || price.cachedInputUsdPer1m === undefined
-        ? null
-        : Number(price.cachedInputUsdPer1m),
-    batchDiscountPercent: Number(price.batchDiscountPercent),
-    supportsCaching: Boolean(price.supportsCaching),
-    supportsBatch: Boolean(price.supportsBatch),
+    inputUsdPer1m: toFiniteNumber(price.inputUsdPer1m, 0),
+    outputUsdPer1m: toFiniteNumber(price.outputUsdPer1m, 0),
+    cachedInputUsdPer1m: optionalNumber(price.cachedInputUsdPer1m),
+    batchDiscountPercent: toFiniteNumber(price.batchDiscountPercent, 0),
+    supportsCaching: toBooleanFlag(price.supportsCaching, false) === true,
+    supportsBatch: toBooleanFlag(price.supportsBatch, false) === true,
     pricingUnit: price.pricingUnit,
     sourceUrl: price.sourceUrl,
     dateChecked: isoDate(price.dateChecked),
     effectiveDate: isoDate(price.effectiveDate),
-    isActive: Boolean(price.isActive),
-    isVerified: Boolean(price.isVerified),
+    isActive: toBooleanFlag(price.isActive, false) === true,
+    isVerified: toBooleanFlag(price.isVerified, false) === true,
     createdAt: isoDateTime(price.createdAt),
   };
 }

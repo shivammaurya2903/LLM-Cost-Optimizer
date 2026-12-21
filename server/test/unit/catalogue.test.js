@@ -5,11 +5,27 @@ import {
   PRICING_DATE_CHECKED,
   PROVIDER_SOURCE_URLS,
 } from '../../prisma/catalogue.js';
+import { checkedDate, validateCatalogue } from '../../prisma/seed.js';
 
 const PROVIDERS = ['openai', 'anthropic', 'google', 'mistral', 'deepseek', 'together'];
 const TIERS = ['flagship', 'mid', 'small'];
 
 describe('pricing catalogue invariants', () => {
+  it('passes seed preflight validation and resolves the snapshot date', () => {
+    expect(validateCatalogue(CATALOGUE)).toEqual({
+      count: 17,
+      providers: 6,
+      tiers: ['flagship', 'mid', 'small'],
+    });
+    expect(checkedDate().toISOString()).toBe(`${PRICING_DATE_CHECKED}T00:00:00.000Z`);
+    expect(() =>
+      validateCatalogue(CATALOGUE.filter((entry) => entry.provider !== 'deepseek')),
+    ).toThrow(/missing provider/i);
+    expect(() => validateCatalogue([...CATALOGUE, CATALOGUE[0]])).toThrow(
+      /Duplicate catalogue entry/i,
+    );
+  });
+
   it('covers all six required providers with dated official sources', () => {
     const providers = new Set(CATALOGUE.map((entry) => entry.provider));
     expect([...providers].sort()).toEqual([...PROVIDERS].sort());
@@ -19,6 +35,24 @@ describe('pricing catalogue invariants', () => {
       expect(entry.sourceUrl).toBe(PROVIDER_SOURCE_URLS[entry.provider]);
       expect(entry.sourceUrl).toMatch(/^https:\/\//);
     }
+  });
+
+  it('retains all 17 required catalogue entries after the PostgreSQL migration', () => {
+    expect(CATALOGUE).toHaveLength(17);
+    const counts = Object.fromEntries(
+      PROVIDERS.map((provider) => [
+        provider,
+        CATALOGUE.filter((entry) => entry.provider === provider).length,
+      ]),
+    );
+    expect(counts).toEqual({
+      openai: 3,
+      anthropic: 3,
+      google: 3,
+      mistral: 3,
+      deepseek: 2,
+      together: 3,
+    });
   });
 
   it('has unique provider/model identifiers and documented tiers', () => {

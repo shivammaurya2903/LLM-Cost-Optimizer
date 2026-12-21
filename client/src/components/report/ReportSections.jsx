@@ -12,21 +12,31 @@ import {
 import { Input } from '../ui/input.jsx';
 import MetricCard from './MetricCard.jsx';
 import { interactiveReportUrl, serverReportUrl } from '../../lib/reportLinks.js';
-import { formatPercent, formatUsd } from '../../lib/format.js';
+import { formatPercent, formatUsd, toFiniteNumber } from '../../lib/format.js';
+
+/**
+ * Meterline discount defaults to 20 only when the field is absent; an explicit
+ * 0 or numeric string must be preserved.
+ * @param {Record<string, any>} report
+ * @returns {number}
+ */
+function meterlineDiscountOf(report) {
+  const raw = report?.meterlineDiscountPercent;
+  if (raw === null || raw === undefined || raw === '') return 20;
+  return toFiniteNumber(raw, 20);
+}
 
 /**
  * Four headline metrics plus the labeling footnote.
  * @param {{ report: Record<string, any> }} props
  */
 export function ReportKpis({ report }) {
-  const baseline = Number(report.baselineMonthlyCost) || 0;
-  const optimized = Number(report.optimizedMonthlyCost) || 0;
-  const monthlySavings = Number(report.monthlySavings) || 0;
-  const annualSavings = Number(report.annualSavings) || 0;
-  const savingsPercentage = Number(report.savingsPercentage) || 0;
-  const discount = Number.isFinite(report.meterlineDiscountPercent)
-    ? report.meterlineDiscountPercent
-    : 20;
+  const baseline = toFiniteNumber(report.baselineMonthlyCost, 0);
+  const optimized = toFiniteNumber(report.optimizedMonthlyCost, 0);
+  const monthlySavings = toFiniteNumber(report.monthlySavings, 0);
+  const annualSavings = toFiniteNumber(report.annualSavings, 0);
+  const savingsPercentage = toFiniteNumber(report.savingsPercentage, 0);
+  const discount = meterlineDiscountOf(report);
   const meterlineNote =
     discount > 0
       ? `Includes the ${discount}% Meterline committed-capacity assumption applied to residual cost.`
@@ -80,11 +90,9 @@ export function ReportKpis({ report }) {
  */
 export function ThresholdCallout({ report }) {
   const level = report.thresholds?.level;
-  const monthlySavings = Number(report.monthlySavings) || 0;
-  const savingsPercentage = Number(report.savingsPercentage) || 0;
-  const discount = Number.isFinite(report.meterlineDiscountPercent)
-    ? report.meterlineDiscountPercent
-    : 20;
+  const monthlySavings = toFiniteNumber(report.monthlySavings, 0);
+  const savingsPercentage = toFiniteNumber(report.savingsPercentage, 0);
+  const discount = meterlineDiscountOf(report);
 
   if (level === 'high') {
     return (

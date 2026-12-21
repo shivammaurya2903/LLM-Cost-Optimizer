@@ -96,6 +96,3 @@ export function createIntakeHandler({ extract = extractWorkload } = {}) {
 function extractWorkload(description) {
   return intakeService.extractWorkload(description);
 }
-
-/** Default handler used by the router. */
-export const intakeHandler = createIntakeHandler();

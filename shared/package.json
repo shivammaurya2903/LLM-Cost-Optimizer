@@ -6,6 +6,7 @@
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./coerce": "./src/coerce.js",
     "./enums": "./src/enums.js"
   },
   "scripts": {

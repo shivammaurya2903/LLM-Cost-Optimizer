@@ -3,27 +3,20 @@
  * currency of the catalogue and report snapshots.
  */
 
-/**
- * @param {number} value
- * @returns {string} compact token count, e.g. 12.4M
- */
-export function formatTokenCount(value) {
-  if (!Number.isFinite(value) || value <= 0) return '0';
-  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return String(Math.round(value));
-}
+import { toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared/coerce';
+
+export { toBooleanFlag, toFiniteNumber };
 
 /**
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string} USD amount with fixed 2 decimals (or more for tiny amounts)
  */
 export function formatUsd(value) {
-  if (!Number.isFinite(value)) return '—';
-  if (value === 0) return '$0.00';
-  if (value < 0.01) return `$${value.toFixed(4)}`;
-  return `$${value.toLocaleString('en-US', {
+  const numeric = toFiniteNumber(value, Number.NaN);
+  if (!Number.isFinite(numeric)) return '—';
+  if (numeric === 0) return '$0.00';
+  if (numeric < 0.01) return `$${numeric.toFixed(4)}`;
+  return `$${numeric.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -31,36 +24,39 @@ export function formatUsd(value) {
 
 /**
  * Compact USD for chart axes and tight layouts, e.g. $4.8K.
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string}
  */
 export function formatUsdCompact(value) {
-  if (!Number.isFinite(value)) return '$0';
+  const numeric = toFiniteNumber(value, Number.NaN);
+  if (!Number.isFinite(numeric)) return '$0';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     notation: 'compact',
     maximumFractionDigits: 1,
-  }).format(value);
+  }).format(numeric);
 }
 
 /**
- * @param {number} value percentage, already ×100 (e.g. 29.3)
+ * @param {number|string|null|undefined} value percentage, already ×100 (e.g. 29.3)
  * @param {number} [digits]
  * @returns {string}
  */
 export function formatPercent(value, digits = 1) {
-  if (!Number.isFinite(value)) return '—';
-  return `${value.toFixed(digits)}%`;
+  const numeric = toFiniteNumber(value, Number.NaN);
+  if (!Number.isFinite(numeric)) return '—';
+  return `${numeric.toFixed(digits)}%`;
 }
 
 /**
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string}
  */
 export function formatNumber(value) {
-  if (!Number.isFinite(value)) return '—';
-  return value.toLocaleString('en-US');
+  const numeric = toFiniteNumber(value, Number.NaN);
+  if (!Number.isFinite(numeric)) return '—';
+  return numeric.toLocaleString('en-US');
 }
 
 /**

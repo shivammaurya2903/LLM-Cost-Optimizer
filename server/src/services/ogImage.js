@@ -6,6 +6,8 @@ import { Resvg } from '@resvg/resvg-js';
 import React from 'react';
 import satori from 'satori';
 
+import { toFiniteNumber } from '@tokenpilot/shared';
+
 import { logger } from '../lib/logger.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,20 +25,20 @@ let fonts = null;
 const cache = new Map();
 
 /**
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string}
  */
 function usd(value) {
-  const amount = Number.isFinite(value) ? value : 0;
+  const amount = toFiniteNumber(value, 0);
   return `$${Math.round(amount).toLocaleString('en-US')}`;
 }
 
 /**
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string}
  */
 function percent(value) {
-  return `${(Number.isFinite(value) ? value : 0).toFixed(1)}%`;
+  return `${toFiniteNumber(value, 0).toFixed(1)}%`;
 }
 
 function loadFonts() {
@@ -76,7 +78,7 @@ function text(text, style = {}) {
 function buildCard(report) {
   const h = React.createElement;
   const level = report.thresholds?.level;
-  const meterlinePercent = Number(report.meterlineDiscountPercent ?? 20);
+  const meterlinePercent = toFiniteNumber(report.meterlineDiscountPercent ?? 20, 0);
   const headline =
     level === 'limited' ? 'Limited optimization opportunity' : 'Estimated savings opportunity';
 

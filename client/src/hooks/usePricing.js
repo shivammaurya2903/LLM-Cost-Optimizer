@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { toFiniteNumber } from '@tokenpilot/shared/coerce';
+
 import { api } from '../lib/api.js';
 
 /**
@@ -26,14 +28,12 @@ export function usePricing() {
     setState((prev) => ({ ...prev, status: 'loading', error: null }));
     try {
       const data = await api.getPricing();
+      const discount = toFiniteNumber(data.meterlineDiscountPercent, Number.NaN);
       setState({
         status: 'ready',
         models: data.models ?? [],
         freshness: data.freshness ?? null,
-        meterlineDiscountPercent:
-          typeof data.meterlineDiscountPercent === 'number'
-            ? data.meterlineDiscountPercent
-            : null,
+        meterlineDiscountPercent: Number.isFinite(discount) ? discount : null,
         error: null,
       });
     } catch (error) {

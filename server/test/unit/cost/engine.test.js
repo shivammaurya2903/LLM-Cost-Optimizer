@@ -625,4 +625,32 @@ describe('cost engine — thresholds and options', () => {
     expect(analyzeWorkloads([BASE_LINE], datedModels).pricingCheckedAt).toBe('2026-12-16');
     expect(analyzeWorkloads([SOLO_LINE], MODELS).pricingCheckedAt).toBe('2026-12-01');
   });
+
+  it('prices PostgreSQL DECIMAL strings and 1/0 capability flags like native values', () => {
+    const postgresModels = MODELS.map((model) =>
+      model.provider === 'acme'
+        ? {
+            ...model,
+            inputUsdPer1m: Number(model.inputUsdPer1m).toFixed(6),
+            outputUsdPer1m: Number(model.outputUsdPer1m).toFixed(6),
+            cachedInputUsdPer1m:
+              model.cachedInputUsdPer1m === null
+                ? null
+                : Number(model.cachedInputUsdPer1m).toFixed(6),
+            batchDiscountPercent: Number(model.batchDiscountPercent).toFixed(2),
+            supportsCaching: 1,
+            supportsBatch: 1,
+          }
+        : model,
+    );
+
+    const nativeResult = analyzeLine(BASE_LINE, MODELS);
+    const postgresResult = analyzeLine(BASE_LINE, /** @type {any} */ (postgresModels));
+
+    expect(postgresResult.eligibility.batch.eligible).toBe(nativeResult.eligibility.batch.eligible);
+    expect(postgresResult.levers.batchNano).toBe(nativeResult.levers.batchNano);
+    expect(postgresResult.levers.batchNano).toBeGreaterThan(0);
+    expect(postgresResult.levers.cachingNano).toBe(nativeResult.levers.cachingNano);
+    expect(postgresResult.optimizedCostNano).toBe(nativeResult.optimizedCostNano);
+  });
 });

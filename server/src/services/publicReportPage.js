@@ -1,3 +1,5 @@
+import { toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared';
+
 import { disclaimerFor, PUBLIC_DISCLAIMER } from './publicReport.js';
 
 /**
@@ -17,11 +19,11 @@ export function escapeHtml(value) {
 }
 
 /**
- * @param {number} value
+ * @param {number|string|null|undefined} value
  * @returns {string}
  */
 function usd(value) {
-  const amount = Number.isFinite(value) ? value : 0;
+  const amount = toFiniteNumber(value, 0);
   return `$${amount.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -46,11 +48,11 @@ export function renderPublicReportPage(report, urls) {
   const title = `LLM cost report: ${usd(report.monthlySavings)}/mo estimated savings`;
   const description = `Current ${usd(report.baselineMonthlyCost)}/mo → optimized ${usd(
     report.optimizedMonthlyCost,
-  )}/mo (${Number(report.savingsPercentage ?? 0).toFixed(1)}% estimated). Prices checked ${
+  )}/mo (${toFiniteNumber(report.savingsPercentage, 0).toFixed(1)}% estimated). Prices checked ${
     report.pricingCheckedAt || 'date unavailable'
   }. Estimates, not guarantees.`;
 
-  const meterlinePercent = Number(report.meterlineDiscountPercent ?? 20);
+  const meterlinePercent = toFiniteNumber(report.meterlineDiscountPercent ?? 20, 0);
   const leverLabels = {
     routing: 'Intelligent routing',
     downgrade: 'Model downgrade',
@@ -94,7 +96,8 @@ export function renderPublicReportPage(report, urls) {
             .map((key) => {
               const entry = line.eligibility?.[key] ?? {};
               return `<li><strong>${escapeHtml(leverLabels[key])}:</strong> ${escapeHtml(
-                entry.reason || (entry.eligible ? 'eligible' : 'not eligible'),
+                entry.reason ||
+                  (toBooleanFlag(entry.eligible, false) === true ? 'eligible' : 'not eligible'),
               )}</li>`;
             })
             .join('')}
@@ -183,8 +186,9 @@ export function renderPublicReportPage(report, urls) {
       <div class="brand">TokenPilot</div>
       <div class="eyebrow" style="margin-top:14px">Public cost report</div>
       <h1>${usd(report.baselineMonthlyCost)} → ${usd(report.optimizedMonthlyCost)} per month</h1>
-      <p class="muted">Estimated ${usd(report.monthlySavings)} monthly savings (${Number(
-        report.savingsPercentage ?? 0,
+      <p class="muted">Estimated ${usd(report.monthlySavings)} monthly savings (${toFiniteNumber(
+        report.savingsPercentage,
+        0,
       ).toFixed(1)}%), ${usd(report.annualSavings)} annualized. Prices checked ${escapeHtml(
         report.pricingCheckedAt || 'date unavailable',
       )}.</p>

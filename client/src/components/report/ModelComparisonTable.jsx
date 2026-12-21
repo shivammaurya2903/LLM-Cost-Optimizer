@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from '../ui/table.jsx';
-import { formatUsd } from '../../lib/format.js';
+import { formatUsd, toFiniteNumber } from '../../lib/format.js';
 
 /**
  * Per-line costs and the informational full-switch alternative.
@@ -48,9 +48,7 @@ export default function ModelComparisonTable({ lines }) {
                 {rows.map((line) => {
                   const key = `${line.index}-${line.provider}-${line.modelId}`;
                   const alternative = line.alternativeModel;
-                  const savings = Number.isFinite(line.monthlySavings)
-                    ? line.monthlySavings
-                    : 0;
+                  const savings = toFiniteNumber(line.monthlySavings, 0);
 
                   return (
                     <TableRow key={key}>

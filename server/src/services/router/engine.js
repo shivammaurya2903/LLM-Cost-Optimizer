@@ -7,6 +7,8 @@
  * never recommended, even if it is the cheapest.
  */
 
+import { toBooleanFlag } from '@tokenpilot/shared';
+
 import { CostEngineError } from '../cost/errors.js';
 import { nanoToUsd, toFiniteNumber, tokenCostNano } from '../cost/money.js';
 
@@ -42,8 +44,9 @@ function capabilityExclusions(model, required = {}) {
     if (required[key] !== true) continue;
     const value = model[key === 'streaming' ? 'supportsStreaming' : key === 'tools' ? 'supportsTools' : 'supportsStructuredOutput'];
     const label = CAPABILITY_LABELS[key];
-    if (value === true) continue;
-    if (value === false) {
+    const documented = toBooleanFlag(value, null);
+    if (documented === true) continue;
+    if (documented === false) {
       reasons.push(`${label} is not supported by this model.`);
     } else {
       reasons.push(`${label} support is not documented for this model, so it cannot be guaranteed.`);
@@ -52,13 +55,17 @@ function capabilityExclusions(model, required = {}) {
 
   if (required.minContextWindow !== undefined) {
     const requiredTokens = toFiniteNumber(required.minContextWindow, 0);
-    if (model.contextWindow === null || model.contextWindow === undefined) {
+    const contextWindow =
+      model.contextWindow === null || model.contextWindow === undefined
+        ? null
+        : toFiniteNumber(model.contextWindow, Number.NaN);
+    if (contextWindow === null || !Number.isFinite(contextWindow)) {
       reasons.push(
         `Context window is not documented, so the ${requiredTokens.toLocaleString('en-US')}-token requirement cannot be verified.`,
       );
-    } else if (Number(model.contextWindow) < requiredTokens) {
+    } else if (contextWindow < requiredTokens) {
       reasons.push(
-        `Documented context window (${Number(model.contextWindow).toLocaleString('en-US')} tokens) is below the required ${requiredTokens.toLocaleString('en-US')} tokens.`,
+        `Documented context window (${contextWindow.toLocaleString('en-US')} tokens) is below the required ${requiredTokens.toLocaleString('en-US')} tokens.`,
       );
     }
   }
@@ -184,14 +191,14 @@ function evaluateModel(request, model, allowedTiers) {
       model.cachedInputUsdPer1m === null || model.cachedInputUsdPer1m === undefined
         ? null
         : toFiniteNumber(model.cachedInputUsdPer1m, Number.NaN),
-    supportsCaching: Boolean(model.supportsCaching),
-    supportsBatch: Boolean(model.supportsBatch),
+    supportsCaching: toBooleanFlag(model.supportsCaching, false) === true,
+    supportsBatch: toBooleanFlag(model.supportsBatch, false) === true,
     batchDiscountPercent: toFiniteNumber(model.batchDiscountPercent, 0),
     sourceUrl: model.sourceUrl ?? null,
     priceVersionId: model.priceVersionId ?? null,
     dateChecked: model.dateChecked ?? null,
     effectiveDate: model.effectiveDate ?? null,
-    isVerified: Boolean(model.isVerified),
+    isVerified: toBooleanFlag(model.isVerified, false) === true,
     capabilities: {
       contextWindow: model.contextWindow ?? null,
       supportsStreaming: model.supportsStreaming ?? null,

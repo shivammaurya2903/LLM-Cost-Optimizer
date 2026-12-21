@@ -1,4 +1,4 @@
-import { ERROR_CODES } from '@tokenpilot/shared';
+import { ERROR_CODES, toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared';
 
 import { env } from '../config/env.js';
 import { HttpError } from '../lib/httpError.js';
@@ -58,11 +58,11 @@ export function createPricingService({
     const enriched = models.map((model) => ({
       ...model,
       freshness: assessPricingFreshness(model.dateChecked, timestamp, staleAfterDays),
-      isVerified: Boolean(model.isVerified),
+      isVerified: toBooleanFlag(model.isVerified, false) === true,
     }));
     const freshness = summarizeFreshness(enriched, timestamp, staleAfterDays);
     const verifiedCount = enriched.filter((model) => model.isVerified).length;
-    const meterline = Number(meterlineDiscountPercent);
+    const meterline = toFiniteNumber(meterlineDiscountPercent, 0);
     const meterlineNote =
       meterline > 0
         ? `The ${meterline}% Meterline committed-capacity discount is a configurable scenario assumption, not a provider-wide offer.`
@@ -74,7 +74,7 @@ export function createPricingService({
       freshness: { ...freshness, verifiedCount },
       pricingUnit: 'per_1m_tokens',
       currency: 'USD',
-      meterlineDiscountPercent: Number.isFinite(meterline) ? meterline : 0,
+      meterlineDiscountPercent: meterline,
       assumptions: [
         'Routing eligibility is a documented task-type × quality-requirement heuristic, not measured traffic.',
         'Caching applies only where the provider documents a cached-input price.',

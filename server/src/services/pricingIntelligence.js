@@ -4,7 +4,7 @@
  * pass `now` explicitly.
  */
 
-import { PRICING_STALE_AFTER_DAYS } from '@tokenpilot/shared';
+import { PRICING_STALE_AFTER_DAYS, toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -139,19 +139,34 @@ export function diffPriceVersions(previous, current) {
   const changes = [];
 
   for (const field of numericFields) {
-    const before = previous[field] === null || previous[field] === undefined ? null : Number(previous[field]);
-    const after = current[field] === null || current[field] === undefined ? null : Number(current[field]);
-    if (before === after) continue;
+    const rawBefore = previous[field];
+    const rawAfter = current[field];
+    const before =
+      rawBefore === null || rawBefore === undefined || rawBefore === ''
+        ? null
+        : toFiniteNumber(rawBefore, Number.NaN);
+    const after =
+      rawAfter === null || rawAfter === undefined || rawAfter === ''
+        ? null
+        : toFiniteNumber(rawAfter, Number.NaN);
+    const normalizedBefore = before !== null && Number.isFinite(before) ? before : null;
+    const normalizedAfter = after !== null && Number.isFinite(after) ? after : null;
+    if (normalizedBefore === normalizedAfter) continue;
     const percentChange =
-      before !== null && after !== null && Number.isFinite(before) && before > 0
-        ? Math.round(((after - before) / before) * 100 * 100) / 100
+      normalizedBefore !== null && normalizedAfter !== null && normalizedBefore > 0
+        ? Math.round(((normalizedAfter - normalizedBefore) / normalizedBefore) * 100 * 100) / 100
         : null;
-    changes.push({ field, previous: before, current: after, percentChange });
+    changes.push({
+      field,
+      previous: normalizedBefore,
+      current: normalizedAfter,
+      percentChange,
+    });
   }
 
   for (const field of booleanFields) {
-    const before = Boolean(previous[field]);
-    const after = Boolean(current[field]);
+    const before = toBooleanFlag(previous[field], false) === true;
+    const after = toBooleanFlag(current[field], false) === true;
     if (before === after) continue;
     changes.push({ field, previous: before, current: after, percentChange: null });
   }

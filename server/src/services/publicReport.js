@@ -7,18 +7,21 @@
  * underlying schema grows. ADR-013.
  */
 
+import { toBooleanFlag, toFiniteNumber } from '@tokenpilot/shared';
+
 export const PUBLIC_DISCLAIMER =
   'Estimates are not guarantees. The 20% Meterline committed-capacity discount is an assignment assumption, not a provider-wide offer.';
 
 /**
  * Build the disclaimer for the effective Meterline scenario percent.
- * @param {number} meterlinePercent
+ * @param {number|string} meterlinePercent
  * @returns {string}
  */
 export function disclaimerFor(meterlinePercent) {
-  if (meterlinePercent === 20) return PUBLIC_DISCLAIMER;
-  if (meterlinePercent > 0) {
-    return `Estimates are not guarantees. The ${meterlinePercent}% Meterline committed-capacity discount is a scenario assumption, not a provider-wide offer.`;
+  const percent = toFiniteNumber(meterlinePercent, 0);
+  if (percent === 20) return PUBLIC_DISCLAIMER;
+  if (percent > 0) {
+    return `Estimates are not guarantees. The ${percent}% Meterline committed-capacity discount is a scenario assumption, not a provider-wide offer.`;
   }
   return 'Estimates are not guarantees. The Meterline committed-capacity scenario is disabled.';
 }
@@ -48,19 +51,53 @@ export function reportUnavailableReason(reportRow, now = new Date()) {
 const LEVER_KEYS = ['routing', 'downgrade', 'caching', 'batch', 'meterline'];
 
 /**
+ * PostgreSQL JSONB is normally returned as an object, but imported/legacy rows
+ * can contain a JSON string. Always project from a safe object.
  * @param {unknown} value
+ * @returns {Record<string, any>}
+ */
+function asObject(value) {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? /** @type {Record<string, any>} */ (value)
+    : {};
+}
+
+/**
+ * Return the first value that can be coerced to a finite number.
+ * @param {unknown[]} values
+ * @param {number} [fallback]
  * @returns {number}
  */
-function money(value) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+function firstFinite(values, fallback = 0) {
+  for (const value of values) {
+    const numeric = toFiniteNumber(value, Number.NaN);
+    if (Number.isFinite(numeric)) return numeric;
+  }
+  return fallback;
 }
 
 /**
  * @param {unknown} value
  * @returns {number}
  */
-function percentage(value) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+function money(value) {
+  return toFiniteNumber(value, 0);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function flag(value) {
+  return toBooleanFlag(value, false) === true;
 }
 
 /**
@@ -69,11 +106,11 @@ function percentage(value) {
 function sanitizeOptions(options) {
   if (!Array.isArray(options)) return [];
   return options.map((option) => {
-    const source = /** @type {Record<string, unknown>} */ (option ?? {});
+    const source = asObject(option);
     return {
       lever: String(source.lever ?? ''),
       monthlySavings: money(source.monthlySavings),
-      eligible: Boolean(source.eligible),
+      eligible: flag(source.eligible),
       reason: String(source.reason ?? ''),
     };
   });
@@ -83,12 +120,12 @@ function sanitizeOptions(options) {
  * @param {unknown} thresholds
  */
 function sanitizeThresholds(thresholds) {
-  const source = /** @type {Record<string, unknown>} */ (thresholds ?? {});
+  const source = asObject(thresholds);
   const level = source.level === 'high' || source.level === 'limited' ? source.level : 'standard';
   return {
     level,
-    highSavings: Boolean(source.highSavings),
-    limitedOpportunity: Boolean(source.limitedOpportunity),
+    highSavings: flag(source.highSavings),
+    limitedOpportunity: flag(source.limitedOpportunity),
   };
 }
 
@@ -98,27 +135,35 @@ function sanitizeThresholds(thresholds) {
 function sanitizeLines(lines) {
   if (!Array.isArray(lines)) return [];
   return lines.map((line) => {
-    const source = /** @type {Record<string, unknown>} */ (line ?? {});
-    const levers = /** @type {Record<string, unknown>} */ (source.levers ?? {});
-    const eligibility = /** @type {Record<string, unknown>} */ (source.eligibility ?? {});
-    const alternative = /** @type {Record<string, unknown>|null} */ (source.alternativeModel ?? null);
+    const source = asObject(line);
+    const levers = asObject(source.levers);
+    const eligibility = asObject(source.eligibility);
+    const alternative = asObject(source.alternativeModel);
+    const hasAlternative = Object.keys(alternative).length > 0;
+    const baselineMonthlyCost = money(source.baselineMonthlyCost);
+    const optimizedMonthlyCost = money(source.optimizedMonthlyCost);
+    const rawMonthlySavings = source.monthlySavings;
+    const monthlySavings =
+      rawMonthlySavings === null || rawMonthlySavings === undefined || rawMonthlySavings === ''
+        ? money(baselineMonthlyCost - optimizedMonthlyCost)
+        : money(rawMonthlySavings);
 
     return {
-      index: Number(source.index ?? 0),
+      index: Math.max(0, Math.trunc(toFiniteNumber(source.index, 0))),
       provider: String(source.provider ?? ''),
       modelId: String(source.modelId ?? ''),
       displayName: String(source.displayName ?? ''),
-      baselineMonthlyCost: money(source.baselineMonthlyCost),
-      optimizedMonthlyCost: money(source.optimizedMonthlyCost),
-      monthlySavings: money(source.monthlySavings),
+      baselineMonthlyCost,
+      optimizedMonthlyCost,
+      monthlySavings,
       levers: Object.fromEntries(LEVER_KEYS.map((key) => [key, money(levers[key])])),
       eligibility: Object.fromEntries(
         ['routing', 'caching', 'batch'].map((key) => {
-          const entry = /** @type {Record<string, unknown>} */ (eligibility[key] ?? {});
-          return [key, { eligible: Boolean(entry.eligible), reason: String(entry.reason ?? '') }];
+          const entry = asObject(eligibility[key]);
+          return [key, { eligible: flag(entry.eligible), reason: String(entry.reason ?? '') }];
         }),
       ),
-      alternativeModel: alternative
+      alternativeModel: hasAlternative
         ? {
             modelId: String(alternative.modelId ?? ''),
             displayName: String(alternative.displayName ?? ''),
@@ -138,38 +183,63 @@ function sanitizeLines(lines) {
  * @returns {Record<string, unknown>} privacy-safe public report
  */
 export function sanitizePublicReport(reportRow) {
-  const results = /** @type {Record<string, any>} */ (reportRow.resultsSnapshot ?? {});
-  const levers = /** @type {Record<string, unknown>} */ (results.levers ?? {});
+  const row = asObject(reportRow);
+  const results = asObject(row.resultsSnapshot);
+  const levers = asObject(results.levers);
   const createdAt =
-    reportRow.createdAt instanceof Date
-      ? reportRow.createdAt.toISOString()
-      : String(reportRow.createdAt ?? '');
-  const expiresAt = reportRow.expiresAt
-    ? reportRow.expiresAt instanceof Date
-      ? reportRow.expiresAt.toISOString()
-      : String(reportRow.expiresAt)
+    row.createdAt instanceof Date
+      ? row.createdAt.toISOString()
+      : String(row.createdAt ?? '');
+  const expiresAt = row.expiresAt
+    ? row.expiresAt instanceof Date
+      ? row.expiresAt.toISOString()
+      : String(row.expiresAt)
     : null;
-  const meterlinePercent = Number(reportRow.meterlineDiscountPercent ?? 20);
+
+  const baselineMonthlyCost = firstFinite(
+    [row.baselineMonthlyCost, results.baselineMonthlyCost],
+    0,
+  );
+  const optimizedMonthlyCost = firstFinite(
+    [row.optimizedMonthlyCost, results.optimizedMonthlyCost],
+    0,
+  );
+  const monthlySavings = firstFinite(
+    [row.monthlySavings, results.monthlySavings],
+    money(baselineMonthlyCost - optimizedMonthlyCost),
+  );
+  const annualSavings = firstFinite(
+    [row.annualSavings, results.annualSavings],
+    money(monthlySavings * 12),
+  );
+  const savingsPercentage = firstFinite(
+    [row.savingsPercentage, results.savingsPercentage],
+    baselineMonthlyCost > 0 ? (monthlySavings / baselineMonthlyCost) * 100 : 0,
+  );
+  const meterlinePercent = firstFinite(
+    [row.meterlineDiscountPercent, results.meterlineDiscountPercent],
+    20,
+  );
   const disabledLevers = Array.isArray(results.disabledLevers)
     ? results.disabledLevers.map((item) => String(item)).slice(0, 5)
     : [];
 
   return {
-    publicId: String(reportRow.publicId ?? ''),
+    publicId: String(row.publicId ?? ''),
     createdAt,
     expiresAt,
-    currency: String(reportRow.currency ?? 'USD'),
-    baselineMonthlyCost: money(Number(reportRow.baselineMonthlyCost)),
-    optimizedMonthlyCost: money(Number(reportRow.optimizedMonthlyCost)),
-    monthlySavings: money(Number(reportRow.monthlySavings)),
-    annualSavings: money(Number(reportRow.annualSavings)),
-    savingsPercentage: percentage(Number(reportRow.savingsPercentage)),
-    meterlineDiscountPercent: Number.isFinite(meterlinePercent) ? meterlinePercent : 0,
+    currency: String(row.currency ?? 'USD'),
+    baselineMonthlyCost,
+    optimizedMonthlyCost,
+    monthlySavings,
+    annualSavings,
+    savingsPercentage: money(savingsPercentage),
+    meterlineDiscountPercent: meterlinePercent,
     pricingCheckedAt: results.pricingCheckedAt ? String(results.pricingCheckedAt) : null,
     calculation: {
       engineVersion: results.engineVersion ? String(results.engineVersion) : null,
       pricingCheckedAt: results.pricingCheckedAt ? String(results.pricingCheckedAt) : null,
-      meterlineDiscountPercent: Number.isFinite(meterlinePercent) ? meterlinePercent : 0,
+      meterlineDiscountPercent: meterlinePercent,
       disabledLevers,
     },
     levers: Object.fromEntries(LEVER_KEYS.map((key) => [key, money(levers[key])])),
@@ -180,6 +250,6 @@ export function sanitizePublicReport(reportRow) {
     assumptions: Array.isArray(results.assumptions)
       ? results.assumptions.map((item) => String(item)).slice(0, 10)
       : [],
-    disclaimer: disclaimerFor(Number.isFinite(meterlinePercent) ? meterlinePercent : 0),
+    disclaimer: disclaimerFor(meterlinePercent),
   };
 }

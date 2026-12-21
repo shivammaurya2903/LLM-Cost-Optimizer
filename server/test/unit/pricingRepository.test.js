@@ -95,6 +95,44 @@ describe('catalogue mapping', () => {
     expect(parseModalities(['TEXT', ' audio '])).toEqual(['text', 'audio']);
     expect(parseModalities(null)).toBeNull();
   });
+
+  it('normalizes PostgreSQL DECIMAL strings, BigInt ids and 1/0 flags', () => {
+    const mapped = mapCatalogueRow(
+      {
+        id: 99n,
+        provider: 'openai',
+        modelId: 'gpt-legacy',
+        displayName: 'GPT Legacy',
+        inputUsdPer1m: '1.250000',
+        outputUsdPer1m: '5.000000',
+        cachedInputUsdPer1m: '',
+        supportsCaching: 1,
+        supportsBatch: '0',
+        batchDiscountPercent: '0.00',
+        pricingUnit: 'per_1m_tokens',
+        sourceUrl: 'https://example.com/pricing',
+        dateChecked: '2026-12-16T00:00:00.000Z',
+        effectiveDate: '2026-12-16',
+        isVerified: 1,
+      },
+      null,
+    );
+
+    expect(mapped).toMatchObject({
+      provider: 'openai',
+      modelId: 'gpt-legacy',
+      inputUsdPer1m: 1.25,
+      outputUsdPer1m: 5,
+      cachedInputUsdPer1m: null,
+      supportsCaching: true,
+      supportsBatch: false,
+      batchDiscountPercent: 0,
+      dateChecked: '2026-12-16',
+      effectiveDate: '2026-12-16',
+      priceVersionId: '99',
+      isVerified: true,
+    });
+  });
 });
 
 describe('buildPricingSnapshot', () => {

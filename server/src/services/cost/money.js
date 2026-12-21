@@ -23,18 +23,8 @@ export const NANO_PER_MICRO_USD = 1e3;
  * - $1M/month per report keeps aggregated totals and their sum exactly
  *   representable, and fits the widened DECIMAL(18,6) columns.
  */
-export const MAX_SAFE_NANO = Number.MAX_SAFE_INTEGER;
 export const MAX_MONTHLY_TOKENS_PER_LINE = 200_000_000_000;
 export const MAX_REPORT_MONTHLY_USD = 1_000_000;
-
-/**
- * True when a nano-USD value is a non-negative safe integer.
- * @param {number} value
- * @returns {boolean}
- */
-export function isSafeNano(value) {
-  return Number.isSafeInteger(value) && value >= 0;
-}
 
 /**
  * Coerce a value to a finite number without ever returning NaN/Infinity.

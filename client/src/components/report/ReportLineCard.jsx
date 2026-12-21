@@ -2,7 +2,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 
 import { Badge } from '../ui/badge.jsx';
 import { Card } from '../ui/card.jsx';
-import { formatUsd } from '../../lib/format.js';
+import { formatUsd, toBooleanFlag, toFiniteNumber } from '../../lib/format.js';
 
 const CHECKS = [
   { key: 'routing', label: 'Intelligent routing' },
@@ -15,7 +15,7 @@ const CHECKS = [
  * @param {{ line: Record<string, any> }} props
  */
 export default function ReportLineCard({ line }) {
-  const savings = Number.isFinite(line.monthlySavings) ? line.monthlySavings : 0;
+  const savings = toFiniteNumber(line.monthlySavings, 0);
   const assumptions = Array.isArray(line.assumptions) ? line.assumptions : [];
   const alternative = line.alternativeModel;
 
@@ -53,7 +53,7 @@ export default function ReportLineCard({ line }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {CHECKS.map((check) => {
           const entry = line.eligibility?.[check.key] ?? {};
-          const eligible = Boolean(entry.eligible);
+          const eligible = toBooleanFlag(entry.eligible, false) === true;
 
           return (
             <div key={check.key} className="rounded-lg border border-border bg-muted/30 p-3">

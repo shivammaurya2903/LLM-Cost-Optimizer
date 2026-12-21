@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import { formatUsd, formatUsdCompact } from '../../lib/format.js';
+import { formatUsd, formatUsdCompact, toFiniteNumber } from '../../lib/format.js';
 
 const COLORS = ['#2563EB', '#14B8A6'];
 
@@ -44,9 +44,11 @@ function ComparisonTooltip({ active, payload, baseline, optimized }) {
  * @param {{ baseline: number, optimized: number }} props
  */
 export default function CostComparisonChart({ baseline, optimized }) {
+  const baselineValue = toFiniteNumber(baseline, 0);
+  const optimizedValue = toFiniteNumber(optimized, 0);
   const data = [
-    { name: 'Current', value: Number.isFinite(baseline) ? baseline : 0 },
-    { name: 'Estimated optimized', value: Number.isFinite(optimized) ? optimized : 0 },
+    { name: 'Current', value: baselineValue },
+    { name: 'Estimated optimized', value: optimizedValue },
   ];
   const summary = `Bar chart comparing current and estimated optimized monthly spend: current ${formatUsd(
     data[0].value,

@@ -1,6 +1,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 
-import { formatPercent, formatUsd } from '../../lib/format.js';
+import { formatPercent, formatUsd, toFiniteNumber } from '../../lib/format.js';
 
 /** Lever metadata shared by the contribution chart and legend. */
 export const LEVER_META = [
@@ -21,7 +21,7 @@ export default function ContributionChart({ levers }) {
   const source = levers && typeof levers === 'object' ? levers : {};
   const data = LEVER_META.map((lever) => ({
     ...lever,
-    value: Number.isFinite(source[lever.key]) ? Math.max(0, source[lever.key]) : 0,
+    value: Math.max(0, toFiniteNumber(source[lever.key], 0)),
   })).filter((lever) => lever.value > 0);
   const total = data.reduce((sum, lever) => sum + lever.value, 0);
 

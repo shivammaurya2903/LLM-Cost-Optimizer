@@ -1,7 +1,7 @@
 import { ArrowDownNarrowWide, Database, Handshake, Layers, Waypoints } from 'lucide-react';
 
 import { Card } from '../ui/card.jsx';
-import { formatUsd } from '../../lib/format.js';
+import { formatUsd, toBooleanFlag, toFiniteNumber } from '../../lib/format.js';
 import { LEVER_META } from './ContributionChart.jsx';
 
 const LEVER_ICONS = {
@@ -25,8 +25,13 @@ const EMPTY_COPY =
  */
 export default function TopRecommendations({ options }) {
   const ranked = (Array.isArray(options) ? options : [])
-    .filter((option) => option && option.eligible && Number(option.monthlySavings) > 0)
-    .sort((a, b) => Number(b.monthlySavings) - Number(a.monthlySavings))
+    .filter(
+      (option) =>
+        option &&
+        toBooleanFlag(option.eligible, false) === true &&
+        toFiniteNumber(option.monthlySavings, 0) > 0,
+    )
+    .sort((a, b) => toFiniteNumber(b.monthlySavings, 0) - toFiniteNumber(a.monthlySavings, 0))
     .slice(0, 3);
 
   return (
@@ -49,7 +54,7 @@ export default function TopRecommendations({ options }) {
           {ranked.map((option, index) => {
             const meta = LEVER_META.find((lever) => lever.key === option.lever);
             const Icon = LEVER_ICONS[option.lever] ?? Waypoints;
-            const monthly = Number(option.monthlySavings) || 0;
+            const monthly = toFiniteNumber(option.monthlySavings, 0);
 
             return (
               <Card key={option.lever} className="p-5">

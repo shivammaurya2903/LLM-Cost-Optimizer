@@ -28,7 +28,7 @@ import {
 import { Skeleton } from '../../components/ui/skeleton.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useReport } from '../../hooks/useReport.js';
-import { formatDate } from '../../lib/format.js';
+import { formatDate, toBooleanFlag, toFiniteNumber } from '../../lib/format.js';
 import { recordReport } from '../../lib/reportHistory.js';
 
 /** @param {Record<string, any>} report */
@@ -37,8 +37,12 @@ function getOptions(report) {
     return report.topOptions;
   }
   return (Array.isArray(report.options) ? report.options : [])
-    .filter((option) => option.eligible && Number(option.monthlySavings) > 0)
-    .sort((a, b) => Number(b.monthlySavings) - Number(a.monthlySavings));
+    .filter(
+      (option) =>
+        toBooleanFlag(option?.eligible, false) === true &&
+        toFiniteNumber(option?.monthlySavings, 0) > 0,
+    )
+    .sort((a, b) => toFiniteNumber(b.monthlySavings, 0) - toFiniteNumber(a.monthlySavings, 0));
 }
 
 /** @param {'high'|'limited'|'standard'} level */
