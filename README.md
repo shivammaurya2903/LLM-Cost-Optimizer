@@ -84,7 +84,7 @@ want a quick, defensible, credential-free first-pass estimate before touching pr
 - **Frontend:** React 19, Vite 8, Tailwind CSS 4, Recharts 3, React Router 7, React Hook Form,
   Radix primitives (dialog/sheet/select where used; manual form uses styled native selects),
   JavaScript only.
-- **Backend:** Node.js 22, Express 5, Prisma 6.19.3, MySQL 8, Zod 4, Resend REST (native fetch).
+- **Backend:** Node.js 22, Express 5, Prisma 6.19.3, PostgreSQL 8, Zod 4, Resend REST (native fetch).
 - **Shared:** framework-agnostic enums/constants + strict Zod contracts (`shared/`).
 - **Testing/CI:** Vitest 5, React Testing Library, Supertest, jsdom, GitHub Actions workflow (not yet
   executed on GitHub), `tsc --noEmit` + JSDoc checkJs.
@@ -108,7 +108,7 @@ snapshots. Public reads use an allowlist projection. Full diagrams and flows:
 
 ## Local installation
 
-**Prerequisites:** Node.js ≥ 20.19 (verified on v22.23.4 / npm 10.9.9), MySQL 8+ (InnoDB), Git.
+**Prerequisites:** Node.js ≥ 20.19 (verified on v22.23.4 / npm 10.9.9), PostgreSQL (InnoDB), Git.
 
 ```bash
 # 1. Install workspace dependencies
@@ -137,10 +137,10 @@ Dedicated integration-test database (optional but recommended):
 
 ```bash
 # Create tokenpilot_test, then apply migrations + seed against it:
-DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npx prisma migrate deploy --schema server/prisma/schema.prisma
-DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npm run db:seed
+DATABASE_URL="PostgreSQL://user:pass@127.0.0.1:3306/tokenpilot_test" npx prisma migrate deploy --schema server/prisma/schema.prisma
+DATABASE_URL="PostgreSQL://user:pass@127.0.0.1:3306/tokenpilot_test" npm run db:seed
 # Then run integration tests with TEST_DATABASE_URL pointing at that schema:
-TEST_DATABASE_URL="mysql://user:pass@127.0.0.1:3306/tokenpilot_test" npm run test:integration -w server
+TEST_DATABASE_URL="PostgreSQL://user:pass@127.0.0.1:3306/tokenpilot_test" npm run test:integration -w server
 ```
 
 ### Environment configuration
@@ -150,7 +150,7 @@ See [server/.env.example](./server/.env.example) and
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` or `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT` | MySQL application connection (app derives URL from `DB_*` when needed) |
+| `DATABASE_URL` or `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT` | PostgreSQL application connection (app derives URL from `DB_*` when needed) |
 | `TEST_DATABASE_URL` | Dedicated test schema for integration tests |
 | `CLIENT_ORIGINS` | Comma-separated browser origin allowlist |
 | `PORT`, `NODE_ENV` | API port / environment |
@@ -215,7 +215,7 @@ Frontend share routes: `/r/:publicId` (canonical copied link, server-rendered wi
 ## Live deployment
 
 **No live deployment URL exists yet.** The GitHub repository is not deployed; do not invent one.
-Planned topology and remaining manual actions (Vercel frontend, Railway/Render API, managed MySQL,
+Planned topology and remaining manual actions (Vercel frontend, Railway/Render API, managed PostgreSQL,
 env vars, migrations/seed, smoke tests, live Lighthouse) are documented in
 [docs/SUBMISSION_READINESS.md](./docs/SUBMISSION_READINESS.md) and
 [docs/DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md).
